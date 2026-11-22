@@ -36,6 +36,11 @@ and this project adheres to
 
 ### Changed
 
+- [#31](https://github.com/Decipher/vale/issues/31): In publish-only mode, a
+  draft's JSON:API response lists the alerts in its components, such as
+  paragraphs, in `meta.vale`. Before, only each paragraph's own response
+  listed them, so a client could not see from the page's save what
+  publishing would refuse.
 - [#3643006](https://www.drupal.org/project/vale/issues/3643006): The check
   endpoint's limits are in a new service, `vale.check_limiter`, and its field
   lookup and access check in `vale.field_check_access`, which the tools share.
