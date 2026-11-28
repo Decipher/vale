@@ -71,18 +71,28 @@ phpcs:
 phpstan:
   allow_failure: false
 
-# RealValeTest runs only where VALE_BINARY points at Vale, so the phpunit jobs
-# install a pinned release first, verified by its published checksum.
+# RealValeTest runs only where VALE_BINARY points at Vale, and
+# BrowserParityTest only where VALE_WASM also points at Vale's browser build.
+# So the phpunit jobs install a pinned release of both first, each verified by
+# its published checksum. The browser build needs Vale 3.26.0 or later.
 .install-vale: &install-vale
   - |
-    VALE_VERSION=3.18.0
-    VALE_SHA256=a6f71a75a12fe689345b754f2412b90367fe33648abb7d200fa19eaadc2dbf6d
-    curl -fsSL --retry 3 -o /tmp/vale.tar.gz "https://github.com/errata-ai/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+    VALE_VERSION=3.28.1
+    VALE_SHA256=068954ad869ebec24b8dec6ebcd1cbb1fd5f5a83e966a35baedfae8b2cdc093a
+    VALE_WASM_SHA256=7faca3c9dff78099b1f5fad6d21aaa853afbb3859daf1a9c8fd146a64a16a084
+    VALE_RELEASE="https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}"
+    curl -fsSL --retry 3 -o /tmp/vale.tar.gz "${VALE_RELEASE}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
     echo "${VALE_SHA256}  /tmp/vale.tar.gz" | sha256sum -c -
     mkdir -p "$CI_PROJECT_DIR/.vale-bin"
     tar -xzf /tmp/vale.tar.gz -C "$CI_PROJECT_DIR/.vale-bin" vale
     chmod 755 "$CI_PROJECT_DIR/.vale-bin/vale"
     "$CI_PROJECT_DIR/.vale-bin/vale" --version
+    curl -fsSL --retry 3 -o /tmp/vale-wasm.tar.gz "${VALE_RELEASE}/vale_${VALE_VERSION}_wasm.tar.gz"
+    echo "${VALE_WASM_SHA256}  /tmp/vale-wasm.tar.gz" | sha256sum -c -
+    mkdir -p "$CI_PROJECT_DIR/.vale-wasm"
+    tar -xzf /tmp/vale-wasm.tar.gz -C "$CI_PROJECT_DIR/.vale-wasm" vale.wasm wasm_exec.js
+    # BrowserParityTest skips without Node, so say whether the image has it.
+    command -v node && node --version || echo "Node is not installed, so BrowserParityTest will skip."
 
 # Core reads one deprecation ignore file, so the phpunit jobs join core's file
 # and the project's .deprecation-ignore.txt into one.
@@ -109,7 +119,17 @@ phpunit:
   resource_group: vale-phpunit
   variables:
     VALE_BINARY: $CI_PROJECT_DIR/.vale-bin/vale
+    VALE_WASM: $CI_PROJECT_DIR/.vale-wasm
     DRUPAL_DEPRECATION_FILTER_CONFIG: '{"enableProjectIgnores":true,"projectIgnoreFile":"$CI_PROJECT_DIR/.deprecation-ignore.ci.txt"}'
+
+# The browser build's JavaScript runs in no PHPUnit test, so plain Node tests
+# what it shares with the page and the worker.
+node tests:
+  stage: test
+  image: node:22-alpine
+  needs: []
+  script:
+    - npm test
 
 # Drush 15 dropped its command API on 2026-11-16, in favour of core's dr
 # (https://github.com/drush-ops/drush/pull/6673). vale's commands and their

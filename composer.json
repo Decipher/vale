@@ -18,6 +18,9 @@
     "require": {
         "php": ">=8.3"
     },
+    "suggest": {
+        "ext-zip": "Needed to check text in the browser, which gets the styles as a zip."
+    },
     "require-dev": {
         "drupal/paragraphs": "^1.19"
     }

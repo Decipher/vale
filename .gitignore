@@ -11,3 +11,4 @@
 .claude/*
 !.claude/settings.json
 .vale-bin
+.vale-wasm
