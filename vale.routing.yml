@@ -55,6 +55,16 @@ vale.report_export:
     _admin_route: TRUE
     no_cache: TRUE
 
+vale.settings:
+  path: '/admin/config/content/vale'
+  defaults:
+    _form: '\Drupal\vale\Form\SettingsForm'
+    _title: 'Vale'
+  requirements:
+    _permission: 'administer vale'
+  options:
+    _admin_route: TRUE
+
 vale.canvas_settings:
   path: '/admin/config/content/vale/canvas'
   defaults:

@@ -290,8 +290,8 @@ status report says so.
 
 A Canvas page keeps its text in the props of its components, not in text
 fields, and Canvas pages have no **Manage fields**. So they have a settings
-form of their own: **Configuration > Content authoring > Canvas page prose
-checks**, at `/admin/config/content/vale/canvas`. It needs the **Administer
+form of their own: the **Canvas** tab of **Configuration > Content authoring >
+Vale**, at `/admin/config/content/vale/canvas`. It needs the **Administer
 components** permission from Canvas.
 
 **Check with Vale** turns the check on for every component. Each prop that
@@ -398,8 +398,14 @@ configuration, paste in what `/vale/config/en` gives, as it is.
 
 ### Site settings
 
-There is no settings form. Set these in `settings.php`, such as
-`$config['vale.settings']['publish_only'] = TRUE;`.
+Set these at **Configuration > Content authoring > Vale**, at
+`/admin/config/content/vale`. The form needs the **Administer Vale**
+permission.
+
+`settings.php` can set them too, such as
+`$config['vale.settings']['publish_only'] = TRUE;`. A value set there wins
+over the form, and the form says which ones are. The form shows `workspace_mode` only
+when the Workspaces module is installed.
 
 | Key | Default | What it does |
 | --- | --- | --- |

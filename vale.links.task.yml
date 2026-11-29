@@ -1,0 +1,9 @@
+vale.settings:
+  title: 'Settings'
+  route_name: vale.settings
+  base_route: vale.settings
+vale.canvas_settings:
+  title: 'Canvas'
+  route_name: vale.canvas_settings
+  base_route: vale.settings
+  weight: 10

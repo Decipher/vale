@@ -10,9 +10,14 @@ and this project adheres to
 
 ### Added
 
+- [#3642691](https://www.drupal.org/project/vale/issues/3642691): A settings form at
+  **Configuration > Content authoring > Vale** for the site settings, which
+  only `settings.php` or Drush could set before. It needs the new
+  **Administer Vale** permission. The Canvas settings are a tab beside it,
+  and the module's **Configure** link opens it.
 - [#3642470](https://www.drupal.org/project/vale/issues/3642470): Checks the text in the
-  components of Canvas pages. A settings form at
-  **Configuration > Content authoring > Canvas page prose checks** turns it on
+  components of Canvas pages. A settings form on the **Canvas** tab of
+  **Configuration > Content authoring > Vale** turns it on
   for every prop that Canvas treats as plain or rich prose, with a list of
   props to leave out. An error refuses publishing the page, and Canvas's
   review panel links it to its component. The content report, its CSV export

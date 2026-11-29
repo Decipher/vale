@@ -1,3 +1,7 @@
+administer vale:
+  title: 'Administer Vale'
+  description: 'Change how Vale checks text across the site.'
+  restrict access: true
 use vale check:
   title: 'Use the Vale check endpoint'
 view vale report:

@@ -1,5 +1,13 @@
+vale.settings:
+  title: 'Vale'
+  description: 'Set how Vale checks text across the site.'
+  route_name: vale.settings
+  parent: system.admin_config_content
 vale.canvas_settings:
   title: 'Canvas page prose checks'
   description: 'Check the text in the components of Canvas pages with Vale.'
   route_name: vale.canvas_settings
+  # Not under the Vale link: someone who may set up Canvas pages may not be
+  # allowed the site settings, and a link under one they cannot open is
+  # hidden.
   parent: system.admin_config_content
