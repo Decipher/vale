@@ -104,7 +104,8 @@ class ValeRunner implements ValeRunnerInterface {
       );
     }
     catch (ProcessException | \RuntimeException $e) {
-      return $this->failed('Vale could not be run: @message', ['@message' => $e->getMessage()], $this->t('Vale could not be run:') . ' ' . $e->getMessage());
+      // The message can name paths on the server, so only the log gets it.
+      return $this->failed('Vale could not be run: @message', ['@message' => $e->getMessage()], (string) $this->t("Vale could not be run. The site's log has the detail."));
     }
     finally {
       // The language's configuration was written for this run alone.
@@ -122,7 +123,8 @@ class ValeRunner implements ValeRunnerInterface {
       return $this->failed(
         'Vale failed with exit code @code: @detail',
         ['@code' => $code, '@detail' => $detail],
-        $this->t('Vale failed with exit code @code:', ['@code' => $code]) . ' ' . $detail,
+        // Vale's own words can name paths on the server too.
+        (string) $this->t("Vale failed with exit code @code. The site's log has the detail.", ['@code' => $code]),
       );
     }
 
@@ -215,7 +217,7 @@ class ValeRunner implements ValeRunnerInterface {
    */
   protected function cleanExtension(string $extension): string {
     $extension = strtolower(ltrim($extension, '.'));
-    return preg_match('/^[a-z0-9]{1,10}$/', $extension) ? $extension : 'html';
+    return preg_match('/^[a-z0-9]{1,10}\z/', $extension) ? $extension : 'html';
   }
 
   /**

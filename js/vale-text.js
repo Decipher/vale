@@ -227,6 +227,21 @@
     },
 
     /**
+     * Tells whether a rule's link is safe to show.
+     *
+     * A style can come from anyone, and its link goes on the page as it is.
+     *
+     * @param {*} link
+     *   The link of an alert.
+     *
+     * @return {boolean}
+     *   TRUE for an http or https address.
+     */
+    isWebLink(link) {
+      return typeof link === 'string' && /^https?:\/\//i.test(link);
+    },
+
+    /**
      * Makes the link to what a rule is about.
      *
      * It opens in a new tab, and its name says so and names the rule.

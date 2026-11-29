@@ -376,7 +376,7 @@
 
       const about = make('div', 'vale-findings__about');
       about.append(make('code', 'vale-findings__rule', alert.rule));
-      if (alert.link) {
+      if (ValeText.isWebLink(alert.link)) {
         about.append(' ', ValeText.ruleLink(alert, 'vale-findings__link'));
       }
       const findingCell = make(

@@ -249,7 +249,7 @@ class ValeEnvironment {
    *   applicable", and for a langcode that is not a language tag.
    */
   protected function languageTag(string $langcode): ?string {
-    if (!preg_match('/^([a-z]{2,3})(?:[-_][a-z0-9]{1,8})*$/i', $langcode, $matches)) {
+    if (!preg_match('/^([a-z]{2,3})(?:[-_][a-z0-9]{1,8})*\z/i', $langcode, $matches)) {
       return NULL;
     }
     $base = strtolower($matches[1]);

@@ -568,7 +568,7 @@ class FieldValidationTest extends KernelTestBase {
     $this->config('vale.settings')->set('publish_only', TRUE)->save();
     $paragraph = Paragraph::create(['type' => 'docs_text', 'field_text' => 'FAKE_CRASH']);
     $this->assertSame([], $this->violations($this->page(['status' => TRUE, 'field_content' => [$paragraph]])));
-    $this->assertSame(['Vale failed with exit code 2: Fake failure.'], $this->container->get('vale.alert_collector')->unchecked());
+    $this->assertSame(["Vale failed with exit code 2. The site's log has the detail."], $this->container->get('vale.alert_collector')->unchecked());
   }
 
   /**

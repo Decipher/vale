@@ -126,7 +126,7 @@ class ValeInstaller {
     // Each line is "<sha256>  <file name>".
     foreach (preg_split('/\R/', $list) ?: [] as $line) {
       $parts = preg_split('/\s+/', trim($line)) ?: [];
-      if (count($parts) === 2 && $parts[1] === $name && preg_match('/^[0-9a-f]{64}$/', strtolower($parts[0]))) {
+      if (count($parts) === 2 && $parts[1] === $name && preg_match('/^[0-9a-f]{64}\z/', strtolower($parts[0]))) {
         return strtolower($parts[0]);
       }
     }
@@ -248,7 +248,7 @@ class ValeInstaller {
    *   When either is not valid.
    */
   protected function validate(?string $version, ?string $sha256): void {
-    if ($version !== NULL && !preg_match('/^\d+\.\d+\.\d+$/', $version)) {
+    if ($version !== NULL && !preg_match('/^\d+\.\d+\.\d+\z/', $version)) {
       throw new \InvalidArgumentException(sprintf('"%s" is not a Vale version, such as 3.24.0.', $version));
     }
     if ($sha256 !== NULL && !preg_match('/^[0-9a-f]{64}$/', strtolower($sha256))) {

@@ -148,7 +148,8 @@ class ValeRunnerTest extends KernelTestBase {
     $result = $this->runner()->lint('FAKE_KILLED');
 
     $this->assertSame(LintResult::FAILED, $result->status);
-    $this->assertStringStartsWith('Vale could not be run:', $result->reason);
+    // The reason an author sees names no path. The log has the detail.
+    $this->assertSame("Vale could not be run. The site's log has the detail.", $result->reason);
   }
 
   /**
@@ -157,7 +158,9 @@ class ValeRunnerTest extends KernelTestBase {
   public function testFailures(): void {
     $crash = $this->runner()->lint('FAKE_CRASH');
     $this->assertSame(LintResult::FAILED, $crash->status);
-    $this->assertStringContainsString('Fake failure.', $crash->reason);
+    // Vale's own words can name paths on the server, so they are logged and
+    // not given as the reason.
+    $this->assertSame("Vale failed with exit code 2. The site's log has the detail.", $crash->reason);
 
     $garbage = $this->runner()->lint('FAKE_GARBAGE');
     $this->assertSame(LintResult::FAILED, $garbage->status);

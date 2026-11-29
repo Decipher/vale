@@ -77,6 +77,16 @@ test('opens() opens for an error, until the author chooses', () => {
   assert.equal(ValeText.opens(clean, true, true), true);
 });
 
+test('isWebLink() takes only an http or https address', () => {
+  assert.equal(ValeText.isWebLink('https://example.com/rule'), true);
+  assert.equal(ValeText.isWebLink('HTTP://example.com/rule'), true);
+  // eslint-disable-next-line no-script-url
+  assert.equal(ValeText.isWebLink('javascript:alert(1)'), false);
+  assert.equal(ValeText.isWebLink('data:text/html,x'), false);
+  assert.equal(ValeText.isWebLink('/relative'), false);
+  assert.equal(ValeText.isWebLink(undefined), false);
+});
+
 test('formatOf() finds the format by the name of the value', () => {
   const format = { tagName: 'SELECT', value: 'basic_html' };
   const wrapped = { tagName: 'INPUT', value: 'plain_text' };

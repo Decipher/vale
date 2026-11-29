@@ -109,7 +109,7 @@
       rule.className = 'vale-card__rule';
       rule.textContent = alert.rule;
       about.append(rule);
-      if (alert.link) {
+      if (ValeText.isWebLink(alert.link)) {
         about.append(' ', ValeText.ruleLink(alert, 'vale-card__link'));
       }
       this.pop.append(head, message, about);

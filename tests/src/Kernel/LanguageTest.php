@@ -353,7 +353,8 @@ class LanguageTest extends KernelTestBase {
     $this->container->set('file_system', new FileSystem($this->container->get('stream_wrapper_manager'), Settings::getInstance()));
     $result = $this->runner()->lint('Très.', 'txt', 'node.page.field_text', TRUE, 'fr');
     $this->assertFalse($result->isChecked());
-    $this->assertStringContainsString('could not be written to ' . $directory, $result->reason);
+    // The directory is named in the log, and not to the author.
+    $this->assertSame("Vale could not be run. The site's log has the detail.", $result->reason);
 
     $tester = $this->sync();
     $this->assertSame(1, $tester->getStatusCode());

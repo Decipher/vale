@@ -195,7 +195,7 @@ class ContentWalkerTest extends KernelTestBase {
     $findings = $this->container->get('vale.content_walker')->bundle('node', 'page');
     $this->assertCount(1, $findings);
     $this->assertNull($findings[0]->alert);
-    $this->assertStringContainsString('Fake failure.', $findings[0]->reason);
+    $this->assertStringContainsString('Vale failed with exit code 2.', $findings[0]->reason);
   }
 
   /**

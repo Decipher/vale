@@ -79,6 +79,11 @@ and this project adheres to
 
 ### Changed
 
+- [#113](https://github.com/Decipher/vale/issues/113): When Vale cannot
+  be run or fails, an author is told so in a plain sentence, on forms and
+  over JSON:API. The detail, which can name paths on the server, is in the
+  site's log. A rule's link is shown only when it is an `http` or `https`
+  address.
 - [#108](https://github.com/Decipher/vale/issues/108): The README keeps to
   the essentials, and the detail on hosting, languages, Canvas pages, site
   settings, findings while editing, the browser check and the endpoints is in
