@@ -1,0 +1,22 @@
+---
+label: 'Changing how Vale checks text across the site'
+related:
+  - vale.overview
+  - vale.field
+  - vale.canvas
+---
+{% set settings_link_text %}{% trans %}Vale{% endtrans %}{% endset %}
+{% set settings_link = render_var(help_route_link(settings_link_text, 'vale.settings')) %}
+<h2>{% trans %}Goal{% endtrans %}</h2>
+<p>{% trans %}Choose when a save is refused, and set the limits on checks.{% endtrans %}</p>
+<h2>{% trans %}Steps{% endtrans %}</h2>
+<ol>
+  <li>{% trans %}In the <em>Manage</em> administrative menu, navigate to <em>Configuration</em> &gt; <em>Content authoring</em> &gt; <em>{{ settings_link }}</em>.{% endtrans %}</li>
+  <li>{% trans %}Check <em>Refuse errors only when content is published</em> to let drafts save with their errors.{% endtrans %}</li>
+  <li>{% trans %}Check <em>Refuse a save when Vale cannot check its text</em> to stop a save when Vale is missing or fails.{% endtrans %}</li>
+  <li>{% trans %}Under <em>File extensions</em>, give a text format its own extension when its text is not HTML, such as <em>md</em> for Markdown.{% endtrans %}</li>
+  <li>{% trans %}Under <em>Limits</em>, set how long one check may take and how many checks a user may ask for.{% endtrans %}</li>
+  <li>{% trans %}Click <em>Save configuration</em>.{% endtrans %}</li>
+</ol>
+<h2>{% trans %}Additional resources{% endtrans %}</h2>
+<p>{% trans %}A setting that <em>settings.php</em> sets wins over this form, and the form names those settings.{% endtrans %}</p>

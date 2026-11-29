@@ -1,0 +1,19 @@
+---
+label: 'Checking the text in Canvas pages'
+related:
+  - vale.overview
+  - vale.settings
+---
+{% set canvas_link_text %}{% trans %}Canvas{% endtrans %}{% endset %}
+{% set canvas_link = render_var(help_route_link(canvas_link_text, 'vale.canvas_settings')) %}
+<h2>{% trans %}Goal{% endtrans %}</h2>
+<p>{% trans %}Check the text in the components of Canvas pages with Vale when a page is published. This needs the Canvas module.{% endtrans %}</p>
+<h2>{% trans %}Steps{% endtrans %}</h2>
+<ol>
+  <li>{% trans %}In the <em>Manage</em> administrative menu, navigate to <em>Configuration</em> &gt; <em>Content authoring</em> &gt; <em>Vale</em> &gt; <em>{{ canvas_link }}</em>.{% endtrans %}</li>
+  <li>{% trans %}Check <em>Check with Vale</em>.{% endtrans %}</li>
+  <li>{% trans %}Optionally, list the names of props that should not be checked under <em>Props not to check</em>, one per line.{% endtrans %}</li>
+  <li>{% trans %}Click <em>Save configuration</em>.{% endtrans %}</li>
+</ol>
+<h2>{% trans %}Additional resources{% endtrans %}</h2>
+<p>{% trans %}A page with an error is not published, and the Canvas review panel links each error to its component. Warnings and suggestions do not stop a page being published. They are listed in the prose linting report.{% endtrans %}</p>

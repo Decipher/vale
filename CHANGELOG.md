@@ -79,6 +79,11 @@ and this project adheres to
 
 ### Changed
 
+- [#108](https://github.com/Decipher/vale/issues/108): The README keeps to
+  the essentials, and the detail on hosting, languages, Canvas pages, site
+  settings, findings while editing, the browser check and the endpoints is in
+  `docs/`. The help page covers the 1.1.0 features and links to the
+  documentation, and five help topics cover the tasks done in the admin UI.
 - [#3639107](https://www.drupal.org/project/vale/issues/3639107): The commands run under
   core's `dr` and Drush 15, as plain Symfony Console commands. Drush 12, 13
   and 14 still run them as `drush vale:...`. Their names, arguments, exit
