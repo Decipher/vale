@@ -1,0 +1,11 @@
+{
+  // The image has what a build and the tests need: PHP with its extensions,
+  // Composer, Node, a browser for the browser tests, and Vale. See
+  // https://github.com/Decipher/drupal-devcontainer. Its own settings, such
+  // as the editor extensions, come with the image.
+  //
+  // PHP 8.5 runs both Drupal 11 and Drupal 12. In the container:
+  //   DRUPAL_VERSION=11 make build
+  "name": "Vale",
+  "image": "ghcr.io/decipher/drupal-devcontainer:8.5"
+}
