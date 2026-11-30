@@ -164,10 +164,35 @@ class BrowserParityTest extends KernelTestBase {
       ['text' => '<p>Fine <code>very</code>.</p>', 'format' => 'basic_html'],
       ['text' => "Fine.\n\n```\nvery code\n```\n\nIt is `very` and very.", 'format' => 'markdown'],
       ['text' => '', 'format' => NULL],
+      // Entities and letters of more than one byte move the columns.
+      ['text' => '<p>Café &amp; naïve &ndash; it is very good.</p>', 'format' => 'basic_html'],
     ];
     $server = $this->lintOnServer($values);
     $this->assertNotSame([], array_merge(...$server));
     $this->assertSame($server, $this->lintInBrowser($values));
+
+    // Each side cleans an extension and falls back to the default one. A
+    // format's extension loses its dot and its capitals, one that is not
+    // plain letters and digits becomes "html", and a format with none gets
+    // the default.
+    $this->config('vale.settings')
+      ->set('formats', ['markdown' => '.MD', 'basic_html' => 'no good'])
+      ->set('default_extension', '.Md')
+      ->save();
+    $values = [
+      ['text' => 'It is `very` and very.', 'format' => 'markdown'],
+      ['text' => 'Text is <em>very</em> good, `very`.', 'format' => 'basic_html'],
+      ['text' => 'It is `very` and very.', 'format' => 'unknown'],
+      ['text' => 'It is `very` and very.', 'format' => NULL],
+    ];
+    $server = $this->lintOnServer($values);
+    // Markdown reads the code span as code, and HTML reads it as text.
+    $this->assertSame([1, 2, 1, 1], array_map(count(...), $server));
+    $this->assertSame($server, $this->lintInBrowser($values));
+    $this->config('vale.settings')
+      ->set('formats', ['markdown' => 'md'])
+      ->set('default_extension', 'html')
+      ->save();
 
     // The field's settings apply in the browser too. The section for
     // *.field_callout.md does not match the profile's name by itself, on
@@ -198,6 +223,17 @@ class BrowserParityTest extends KernelTestBase {
       ->save();
     $server = $this->lintOnServer($values);
     $this->assertSame(['Demo.Very', 'Demo.Really'], array_column($server[0], 'rule'));
+    $this->assertSame($server, $this->lintInBrowser($values));
+
+    // A rule the field turns off is dropped on both sides, before its level
+    // is changed.
+    $field->setThirdPartySetting('vale', 'profile', 'field_callout')
+      ->setThirdPartySetting('vale', 'min_level', Alert::WARNING)
+      ->setThirdPartySetting('vale', 'level_overrides', [['rule' => 'Demo.Delve', 'level' => Alert::ERROR]])
+      ->setThirdPartySetting('vale', 'disabled_rules', ['Demo.Delve'])
+      ->save();
+    $server = $this->lintOnServer($values);
+    $this->assertSame([['Demo.Very', Alert::ERROR]], array_map(static fn (array $alert): array => [$alert['rule'], $alert['level']], $server[0]));
     $this->assertSame($server, $this->lintInBrowser($values));
   }
 

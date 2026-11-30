@@ -5,6 +5,10 @@
  * Each step does what the server does before and after it runs Vale, in
  * ValeRunner and FieldSettings, so the browser build gives the alerts that
  * a save would. It runs on the page, in the worker and in Node.
+ *
+ * A change to one side needs the same change to the other.
+ * tests/src/Kernel/BrowserParityTest.php lints the same values on both and
+ * fails when they differ.
  */
 
 /* global globalThis */

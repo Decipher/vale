@@ -66,6 +66,8 @@ class ValeRunner implements ValeRunnerInterface {
     }
 
     $extension = $this->cleanExtension($extension);
+    // ValeCommon.format() in js/vale-common.js makes the same name for the
+    // browser build. BrowserParityTest fails when the two differ.
     $name = preg_replace('/[^A-Za-z0-9_.-]/', '_', $name) ?: 'text';
     $path = $name . '.' . $extension;
 
@@ -81,7 +83,8 @@ class ValeRunner implements ValeRunnerInterface {
     // Vale lints only the block content of an HTML document, so a fragment
     // such as "Some <em>text</em>" or untagged text would pass unread. The
     // wrapper starts on a line of its own, so columns are unchanged and every
-    // line moves down by one.
+    // line moves down by one. ValeCommon.input() in js/vale-common.js wraps
+    // the text the same way, and ValeCommon.alerts() unwraps it.
     $html = in_array($extension, ['html', 'htm'], TRUE);
     $input = $html ? "<html><body>\n" . $text . "\n</body></html>\n" : $text;
 
@@ -144,6 +147,10 @@ class ValeRunner implements ValeRunnerInterface {
 
   /**
    * {@inheritdoc}
+   *
+   * ValeCommon.extension() in js/vale-common.js picks the extension the same
+   * way for the browser build. Change both, and BrowserParityTest checks
+   * that they agree.
    */
   public function extensionForFormat(?string $format): string {
     $settings = $this->configFactory->get('vale.settings');
@@ -207,6 +214,9 @@ class ValeRunner implements ValeRunnerInterface {
 
   /**
    * Gives a safe file extension.
+   *
+   * The clean() function in js/vale-common.js does the same for the browser
+   * build. Change both, and BrowserParityTest checks that they agree.
    *
    * @param string $extension
    *   An extension, with or without its dot.

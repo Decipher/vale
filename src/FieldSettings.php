@@ -178,6 +178,10 @@ final readonly class FieldSettings {
    * Disabled rules are dropped first, then levels are changed, then alerts
    * below the minimum level are dropped.
    *
+   * ValeCommon.alerts() in js/vale-common.js applies the settings in the same
+   * order to what the browser build reports. Change both, and
+   * BrowserParityTest checks that they agree.
+   *
    * @param \Drupal\vale\Alert[] $alerts
    *   The alerts.
    *
