@@ -1,8 +1,8 @@
 # Vale
 
-[![Pipeline](https://git.drupalcode.org/project/vale/badges/1.0.x/pipeline.svg)](https://git.drupalcode.org/project/vale/-/pipelines)
-[![Test](https://github.com/Decipher/vale/actions/workflows/test.yml/badge.svg?branch=1.0.x)](https://github.com/Decipher/vale/actions/workflows/test.yml?query=branch%3A1.0.x)
-[![Coverage](https://codecov.io/gh/Decipher/vale/branch/1.0.x/graph/badge.svg)](https://codecov.io/gh/Decipher/vale/branch/1.0.x)
+[![Pipeline](https://git.drupalcode.org/project/vale/badges/1.1.x/pipeline.svg)](https://git.drupalcode.org/project/vale/-/pipelines)
+[![Test](https://github.com/Decipher/vale/actions/workflows/test.yml/badge.svg?branch=1.1.x)](https://github.com/Decipher/vale/actions/workflows/test.yml?query=branch%3A1.1.x)
+[![Coverage](https://codecov.io/gh/Decipher/vale/branch/1.1.x/graph/badge.svg)](https://codecov.io/gh/Decipher/vale/branch/1.1.x)
 
 Checks the prose in text fields against your style guide, with the
 [Vale](https://vale.sh) linter.
@@ -14,6 +14,10 @@ validates the content, as forms, JSON:API and REST do. An alert at error
 level stops the save and is marked on the field. In publish-only mode, it
 stops only the save that publishes. Warnings and suggestions are shown to the
 author, and the content saves.
+
+Authors also see the findings while they type, before they save.
+
+![CKEditor 5 with five findings underlined, and a card that names the rule behind one of them](docs/screenshots/ckeditor-findings.png)
 
 ![A save refused: two alerts listed, and the field marked](docs/screenshots/save-refused.png)
 
@@ -187,6 +191,8 @@ fields. Turn the check on for them on the **Canvas** tab of **Configuration >
 Content authoring > Vale**. An error refuses the publish, and Canvas's
 review panel links it to its component. See [Canvas pages](docs/canvas.md).
 
+![Canvas refuses to publish a page, and its review panel lists the finding with a link to the component](docs/screenshots/canvas-publish-refused.png)
+
 ### Permissions
 
 No role gets these by default, Drupal CMS's content editor included. Grant
@@ -268,6 +274,8 @@ finding is underlined in the text. Under text areas and text fields, a
 section lists the findings. The author needs the **Use the Vale check
 endpoint** permission. The marks are advice: the save still checks every
 value on the server. See [Findings while editing](docs/editing.md).
+
+![A text area with its three findings listed in a table under it](docs/screenshots/field-findings.png)
 
 With Vale's browser build installed, the checks run in the browser. The
 server is asked while the build loads, and whenever the build cannot check
