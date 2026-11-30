@@ -149,7 +149,8 @@ CLI, so text that skips the browser check cannot publish an error. When
 Vale cannot run on the server, the save goes through with a notice, unless
 `fail_closed` is on. See [site settings](settings.md).
 
-In the browser, Vale reads a value as `input./<name>.<extension>`, so only
-a `.vale.ini` section that starts with `*`, such as `[*.field_summary.*]`,
-matches a field there. A section such as `[docs_callout.md]` or
-`[node.page.*]` matches on the server only.
+In the browser, Vale reads a value as `input./<name>.<extension>`. The
+library puts `input./` in front of each `.vale.ini` section that is a
+pattern for file names, so a section such as `[node.page.*]`,
+`[docs_callout.md]` or `[*.field_summary.*]` matches the fields it matches
+on the server. The `[*]` section stays as it is.

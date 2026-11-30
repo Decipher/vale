@@ -5,9 +5,8 @@ How authors see findings while they type, before they save.
 Authors see findings while they type, in each field Vale checks, so they
 can fix them before they save. Vale checks the text after a pause in
 typing, in the same language, text format and field settings that the save
-uses. With Vale's browser build, a `.vale.ini` section that names a path
-matches on the server only, so a rule turned on that way is found by the
-save and not while typing. See
+uses. A `.vale.ini` section for a field, such as `[node.page.*]`, applies
+while typing as it does on save. See
 [the `vale/browser` library](browser.md#the-valebrowser-library).
 
 - **CKEditor 5:** add the **Vale findings** button to the toolbar in the

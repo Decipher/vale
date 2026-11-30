@@ -26,7 +26,13 @@ test('config() sets the lowest level at the top', () => {
 test('config() keeps a MinAlertLevel inside a section', () => {
   assert.equal(
     ValeCommon.config('StylesPath = styles\n[*.md]\nMinAlertLevel = error\n'),
-    'MinAlertLevel = suggestion\nStylesPath = styles\n[*.md]\nMinAlertLevel = error\n',
+    [
+      'MinAlertLevel = suggestion',
+      'StylesPath = styles',
+      '[input./*.md]',
+      'MinAlertLevel = error',
+      '',
+    ].join('\n'),
   );
 });
 
@@ -41,6 +47,44 @@ test('config() keeps a last line with no line break', () => {
   assert.equal(
     ValeCommon.config('StylesPath = styles'),
     'MinAlertLevel = suggestion\nStylesPath = styles',
+  );
+});
+
+test('config() makes a section match the name the browser build uses', () => {
+  assert.equal(
+    ValeCommon.config(
+      [
+        'StylesPath = styles',
+        '[*]',
+        'BasedOnStyles = Demo',
+        '[node.page.*]',
+        'Demo.Very = NO',
+        '  [*.{md,txt}]  ',
+        '[docs_callout.md]\r',
+        '[!*.txt]',
+        '[!*]',
+        '[formats]',
+        'mdx = md',
+        'Demo.Key = [node.page.*]',
+        '',
+      ].join('\n'),
+    ),
+    [
+      'MinAlertLevel = suggestion',
+      'StylesPath = styles',
+      '[*]',
+      'BasedOnStyles = Demo',
+      '[input./node.page.*]',
+      'Demo.Very = NO',
+      '  [input./*.{md,txt}]  ',
+      '[input./docs_callout.md]\r',
+      '[!input./*.txt]',
+      '[!*]',
+      '[formats]',
+      'mdx = md',
+      'Demo.Key = [node.page.*]',
+      '',
+    ].join('\n'),
   );
 });
 

@@ -188,6 +188,17 @@ class BrowserParityTest extends KernelTestBase {
     $server = $this->lintOnServer($values);
     $this->assertSame([['Demo.Delve', Alert::ERROR]], array_map(static fn (array $alert): array => [$alert['rule'], $alert['level']], $server[0]));
     $this->assertSame($server, $this->lintInBrowser($values));
+
+    // A section that names the field outright applies on both sides, and
+    // one for another field applies on neither.
+    file_put_contents($this->valeDirectory . '/.vale.ini', "\n[node.page.field_text.md]\nBasedOnStyles = Demo\nDemo.Delve = NO\n\n[node.article.*]\nBasedOnStyles = Demo\nDemo.Very = NO\n", FILE_APPEND);
+    $field->setThirdPartySetting('vale', 'profile', '')
+      ->setThirdPartySetting('vale', 'min_level', Alert::SUGGESTION)
+      ->setThirdPartySetting('vale', 'level_overrides', [])
+      ->save();
+    $server = $this->lintOnServer($values);
+    $this->assertSame(['Demo.Very', 'Demo.Really'], array_column($server[0], 'rule'));
+    $this->assertSame($server, $this->lintInBrowser($values));
   }
 
 }

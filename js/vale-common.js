@@ -27,6 +27,31 @@
     return /^[a-z0-9]{1,10}$/.test(lower) ? lower : 'html';
   }
 
+  /**
+   * Makes a section of the configuration match as it does on the server.
+   *
+   * The browser build reads a value as "input." and its name, and the name
+   * starts with a slash. So a section such as [node.page.*] gets "input./"
+   * in front, and matches the names it matches on the server. A section
+   * that starts with "!" matches the names its pattern does not, so the
+   * "input./" goes after the "!". The [*] section is for every file and
+   * stays as it is. So does a section that is not a pattern for file names,
+   * such as [formats].
+   *
+   * @param {string} line
+   *   A line of the configuration, with its line break.
+   *
+   * @return {string}
+   *   The line, with the section renamed when it is a pattern.
+   */
+  function section(line) {
+    const header = /^(\s*\[!*)(.*)(\]\s*)$/.exec(line);
+    if (!header || header[2] === '*' || !/[.*?/{[]/.test(header[2])) {
+      return line;
+    }
+    return `${header[1]}input./${header[2]}${header[3]}`;
+  }
+
   global.ValeCommon = {
     /**
      * Sets the lowest level Vale reports to suggestion.
@@ -50,7 +75,7 @@
         top = top && !/^\s*\[/.test(line);
         return !(top && /^\s*MinAlertLevel\s*=/i.test(line));
       });
-      return `MinAlertLevel = suggestion\n${kept.join('')}`;
+      return `MinAlertLevel = suggestion\n${kept.map(section).join('')}`;
     },
 
     /**
@@ -81,10 +106,9 @@
     /**
      * Gives the name a value is linted under, with its extension.
      *
-     * The browser build reads a value as "input." and this. The slash stops
-     * a section that starts with "*" from matching more than it does on the
-     * server, so one such as [*.field_summary.*] applies as it does there.
-     * A section that does not start with "*" matches on the server only.
+     * The browser build reads a value as "input." and this. config() puts
+     * "input./" in front of each section, so the rest of a section matches
+     * this name as it matches the name on the server.
      *
      * @param {object} field
      *   The field's settings.
