@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.2.0 (unreleased)
+
+### Added
+
+- [#3643006](https://www.drupal.org/project/vale/issues/3643006): The Vale tools
+  submodule, `vale_tools`, offers Vale as tools through the Tool API:
+  `vale_lint_text` checks a text, `vale_lint_field` checks a text with one
+  field's settings, and `vale_list_rules` lists the rules. The Tool API's
+  `tool_ai_connector` gives them to the AI module and AI Agents, and MCP
+  Server Tool Bridge gives them to MCP clients. A call counts against the
+  check endpoint's limits. Only `vale_tools` needs the Tool API,
+  1.0.0-beta12 or later.
+
+### Changed
+
+- [#3643006](https://www.drupal.org/project/vale/issues/3643006): The check
+  endpoint's limits are in a new service, `vale.check_limiter`, and its field
+  lookup and access check in `vale.field_check_access`, which the tools share.
+
 ## Unreleased
 
 ### Fixed

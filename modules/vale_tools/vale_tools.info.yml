@@ -1,0 +1,8 @@
+name: 'Vale tools'
+type: module
+description: 'Offers Vale as tools for AI agents and MCP clients through the Tool API.'
+package: Text
+core_version_requirement: ^10.5 || ^11 || ^12
+dependencies:
+  - vale:vale
+  - tool:tool

@@ -6,14 +6,10 @@ namespace Drupal\vale\Controller;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
-use Drupal\Core\Entity\EntityFieldManagerInterface;
-use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Entity\FieldableEntityInterface;
-use Drupal\Core\Flood\FloodInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
-use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\vale\CheckLimiter;
+use Drupal\vale\FieldCheckAccess;
 use Drupal\vale\FieldLinter;
 use Drupal\vale\SentenceContext;
 use Drupal\vale\ValeEnvironment;
@@ -37,50 +33,31 @@ final readonly class CheckController implements ContainerInjectionInterface {
   private const array KEYS = ['entity_type', 'bundle', 'id', 'field', 'format', 'langcode', 'text'];
 
   /**
-   * How many checks may run Vale at once, across the site.
-   */
-  private const int SLOTS = 4;
-
-  /**
-   * The longest text that is checked, in characters.
-   */
-  private const int MAX_LENGTH = 100000;
-
-  /**
    * Constructs a CheckController.
    *
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
-   *   The entity type manager.
-   * @param \Drupal\Core\Entity\EntityTypeBundleInfoInterface $entityTypeBundleInfo
-   *   The bundle info service.
-   * @param \Drupal\Core\Entity\EntityFieldManagerInterface $entityFieldManager
-   *   The entity field manager.
    * @param \Drupal\vale\FieldLinter $fieldLinter
    *   The field linter.
    * @param \Drupal\vale\ValeEnvironment $valeEnvironment
    *   The Vale environment.
-   * @param \Drupal\Core\Flood\FloodInterface $flood
-   *   The flood service.
    * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
    *   The config factory.
    * @param \Drupal\Core\Session\AccountInterface $account
    *   The current user.
-   * @param \Drupal\Core\Lock\LockBackendInterface $lockBackend
-   *   The lock backend, which limits how many checks run at once.
    * @param \Drupal\Core\Language\LanguageManagerInterface $languageManager
    *   The language manager.
+   * @param \Drupal\vale\CheckLimiter $checkLimiter
+   *   The limits on checks.
+   * @param \Drupal\vale\FieldCheckAccess $fieldCheckAccess
+   *   The field lookup and its access check.
    */
   public function __construct(
-    private EntityTypeManagerInterface $entityTypeManager,
-    private EntityTypeBundleInfoInterface $entityTypeBundleInfo,
-    private EntityFieldManagerInterface $entityFieldManager,
     private FieldLinter $fieldLinter,
     private ValeEnvironment $valeEnvironment,
-    private FloodInterface $flood,
     private ConfigFactoryInterface $configFactory,
     private AccountInterface $account,
-    private LockBackendInterface $lockBackend,
     private LanguageManagerInterface $languageManager,
+    private CheckLimiter $checkLimiter,
+    private FieldCheckAccess $fieldCheckAccess,
   ) {}
 
   /**
@@ -88,16 +65,13 @@ final readonly class CheckController implements ContainerInjectionInterface {
    */
   public static function create(ContainerInterface $container): static {
     return new self(
-      $container->get('entity_type.manager'),
-      $container->get('entity_type.bundle.info'),
-      $container->get('entity_field.manager'),
       $container->get('vale.field_linter'),
       $container->get('vale.environment'),
-      $container->get('flood'),
       $container->get('config.factory'),
       $container->get('current_user'),
-      $container->get('lock'),
       $container->get('language_manager'),
+      $container->get('vale.check_limiter'),
+      $container->get('vale.field_check_access'),
     );
   }
 
@@ -114,15 +88,9 @@ final readonly class CheckController implements ContainerInjectionInterface {
    *   The findings, or an error.
    */
   public function check(Request $request): JsonResponse {
-    $settings = $this->configFactory->get('vale.settings');
-    $limit = (int) ($settings->get('check_limit') ?: 120);
-    $window = (int) ($settings->get('check_window') ?: 60);
-    // Anonymous users share one account, so they are counted by IP address.
-    $identifier = $this->account->isAnonymous() ? NULL : 'user:' . $this->account->id();
-    if (!$this->flood->isAllowed('vale.check', $limit, $window, $identifier)) {
-      return new JsonResponse(['message' => 'Too many checks. Try again shortly.'], 429, ['Retry-After' => (string) $window]);
+    if (!$this->checkLimiter->register($this->account)) {
+      return new JsonResponse(['message' => 'Too many checks. Try again shortly.'], 429, ['Retry-After' => (string) $this->checkLimiter->window()]);
     }
-    $this->flood->register('vale.check', $window, $identifier);
 
     $body = json_decode($request->getContent(), TRUE);
     if (!is_array($body)) {
@@ -151,41 +119,21 @@ final readonly class CheckController implements ContainerInjectionInterface {
     if ($langcode !== NULL && $this->languageManager->getLanguage($langcode) === NULL) {
       return $this->error('"langcode" is not a language of the site.', 400);
     }
-    if (mb_strlen($body['text']) > self::MAX_LENGTH) {
-      return $this->error(sprintf('"text" is longer than %d characters.', self::MAX_LENGTH), 400);
+    if ($this->checkLimiter->isTooLong($body['text'])) {
+      return $this->error(sprintf('"text" is longer than %d characters.', CheckLimiter::MAX_LENGTH), 400);
     }
 
-    $entity_type = $this->entityTypeManager->getDefinition($body['entity_type'], FALSE);
-    if (!$entity_type || !$entity_type->entityClassImplements(FieldableEntityInterface::class)
-      || !isset($this->entityTypeBundleInfo->getBundleInfo($body['entity_type'])[$body['bundle']])) {
+    if (!$this->fieldCheckAccess->bundleExists($body['entity_type'], $body['bundle'])) {
       return $this->error('Unknown entity type or bundle.', 400);
     }
-
     // The editor must be able to make this content, or edit the entity named
     // by "id", and edit this field. So the endpoint gives no one a linter for
     // content they cannot write.
-    $access = $this->entityTypeManager->getAccessControlHandler($body['entity_type']);
-    $field = $this->entityFieldManager->getFieldDefinitions($body['entity_type'], $body['bundle'])[$body['field']] ?? NULL;
-    // For an existing entity, field access sees its values, so access hooks
-    // that depend on the entity can refuse.
-    $items = NULL;
-    if ($id !== NULL) {
-      $entity = $this->entityTypeManager->getStorage($body['entity_type'])->load($id);
-      if (!$entity instanceof FieldableEntityInterface || $entity->bundle() !== $body['bundle']) {
-        // The same answer as for an entity the user may not edit, so the
-        // endpoint does not say which ids exist.
-        return $this->error('You may not check text for this bundle.', 403);
-      }
-      $allowed = $entity->access('update', $this->account);
-      $items = $field && $entity->hasField($body['field']) ? $entity->get($body['field']) : NULL;
+    if (!$this->fieldCheckAccess->access($body['entity_type'], $body['bundle'], $body['field'], $id, $this->account)->isAllowed()) {
+      return $this->error(FieldCheckAccess::DENIED, 403);
     }
-    else {
-      $allowed = $access->createAccess($body['bundle'], $this->account);
-    }
-    if (!$allowed || ($field && !$access->fieldAccess('edit', $field, $this->account, $items))) {
-      return $this->error('You may not check text for this bundle.', 403);
-    }
-    if (!$field || !$this->fieldLinter->isEnabled($field)) {
+    $field = $this->fieldCheckAccess->field($body['entity_type'], $body['bundle'], $body['field']);
+    if (!$field) {
       return $this->error('This field is not checked by Vale.', 400);
     }
 
@@ -193,7 +141,7 @@ final readonly class CheckController implements ContainerInjectionInterface {
     // Each check runs Vale, so only a few run at once. A slot covers the
     // version and styles probes as well as the lint, because a probe that
     // failed is not cached and runs again.
-    $slot = $this->acquireSlot();
+    $slot = $this->checkLimiter->acquire();
     if ($slot === NULL) {
       return new JsonResponse(['message' => 'Vale is busy. Try again shortly.'], 503, ['Retry-After' => '1']);
     }
@@ -201,7 +149,7 @@ final readonly class CheckController implements ContainerInjectionInterface {
       $result = $this->fieldLinter->lintText($field, $body['text'], $format, FALSE, $langcode);
     }
     finally {
-      $this->lockBackend->release($slot);
+      $this->checkLimiter->release($slot);
     }
     $rules = $result->alerts ? $this->valeEnvironment->rules() : [];
     $alerts = [];
@@ -217,7 +165,7 @@ final readonly class CheckController implements ContainerInjectionInterface {
     // save that publishes.
     $response = [
       'checked' => $result->isChecked(),
-      'publish_only' => (bool) $settings->get('publish_only'),
+      'publish_only' => (bool) $this->configFactory->get('vale.settings')->get('publish_only'),
       'alerts' => $alerts,
     ];
     // The reason can name server paths. The status report shows it to
@@ -226,25 +174,6 @@ final readonly class CheckController implements ContainerInjectionInterface {
       $response['reason'] = 'Vale could not check the text.';
     }
     return new JsonResponse($response);
-  }
-
-  /**
-   * Takes one of the slots for running Vale.
-   *
-   * @return string|null
-   *   The lock name to release, or NULL when every slot is taken.
-   */
-  private function acquireSlot(): ?string {
-    // A slot lasts as long as a check can: the version probe, the styles
-    // listing and the lint, each bounded by the timeout. It outlives them by
-    // a second, in case the release is missed.
-    $timeout = 3 * (float) $this->valeEnvironment->timeout() + 1;
-    for ($i = 0; $i < self::SLOTS; $i++) {
-      if ($this->lockBackend->acquire('vale.check.' . $i, $timeout)) {
-        return 'vale.check.' . $i;
-      }
-    }
-    return NULL;
   }
 
   /**
