@@ -1,0 +1,22 @@
+---
+label: 'Offering Vale to AI agents and MCP clients'
+related:
+  - vale.overview
+  - vale.field
+---
+<h2>{% trans %}Goal{% endtrans %}</h2>
+<p>{% trans %}Let an AI agent or an MCP client check its text with Vale before it saves, through the Tool API. The tools store nothing.{% endtrans %}</p>
+<h2>{% trans %}What are the tools?{% endtrans %}</h2>
+<ul>
+  <li>{% trans %}<em>Check prose with Vale</em> (vale_lint_text) checks a text with the site's Vale configuration.{% endtrans %}</li>
+  <li>{% trans %}<em>Check a field value with Vale</em> (vale_lint_field) checks a text as a save of one field would, with that field's settings. The account must also be able to create that content, or edit the entity, and edit the field.{% endtrans %}</li>
+  <li>{% trans %}<em>List the Vale rules</em> (vale_list_rules) lists the rules Vale loads, with their levels.{% endtrans %}</li>
+</ul>
+<h2>{% trans %}Steps{% endtrans %}</h2>
+<ol>
+  <li>{% trans %}Give the role of the agent's account the <em>Use the Vale check endpoint</em> permission.{% endtrans %}</li>
+  <li>{% trans %}For the AI module and AI Agents, enable the <em>Tool - AI Connector</em> module. The tools appear in the <em>Tools API</em> function group.{% endtrans %}</li>
+  <li>{% trans %}For MCP clients, enable the <em>MCP Server Tool Bridge</em> module and add an MCP tool configuration for each tool, at <em>Configuration</em> &gt; <em>Web services</em> &gt; <em>MCP tool configurations</em>.{% endtrans %}</li>
+</ol>
+<h2>{% trans %}Additional resources{% endtrans %}</h2>
+<p>{% trans %}A tool call counts against the same limits as the Vale check endpoint, which are set on the Vale settings form. The file docs/tools.md in the Vale module has an example agent prompt.{% endtrans %}</p>

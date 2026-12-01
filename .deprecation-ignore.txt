@@ -3,7 +3,8 @@
 # project ignore file replaces core's.
 #
 # Paragraphs, Entity Reference Revisions and Canvas are test-only dependencies
-# of vale.
+# of vale. So are the Tool API, the AI module, MCP Server and MCP Server Tool
+# Bridge, which only the vale_tools tests use.
 # Remove each pattern when its upstream issue is in a release.
 
 # Native return types, from the DebugClassLoader.
@@ -11,6 +12,20 @@
 # Entity Reference Revisions: https://www.drupal.org/i/3597771
 # Canvas: no upstream issue found (searched 2026-11-21).
 %might add "[^"]+" as a native return type declaration in the future\. Do the same in (implementation|child class) "Drupal\\(paragraphs|entity_reference_revisions|canvas)\\%
+
+# Native return types in the Tool API and MCP Server, from the
+# DebugClassLoader.
+# No upstream issue found for either (searched 2026-12-01).
+%might add "[^"]+" as a native return type declaration in the future\. Do the same in (implementation|child class) "Drupal\\(tool|mcp_server|mcp_server_tool_bridge)\\%
+
+# The AI module: ai_requirements() has no #[LegacyRequirementsHook], its
+# entity types still use the @EntityType annotation, and its function call
+# plugins, and the Tool API's AI connector, leave out the $object argument of
+# ExecutableInterface::execute().
+# No upstream issue found for any of them (searched 2026-12-01).
+%^ai_requirements without a #\[LegacyRequirementsHook\] attribute is deprecated%
+%^Using @EntityType annotation for plugin with ID ai_[a-z_]+ is deprecated%
+%^The "Drupal\\(ai|tool_ai_connector)\\Plugin\\AiFunctionCall\\[A-Za-z]+::execute\(\)" method will require a new "object\|null \$object" argument%
 
 # paragraphs.install calls module_set_weight(). vale does not.
 # https://www.drupal.org/i/3615094

@@ -34,9 +34,14 @@
     "extra": {
         "drupal-lenient": {
             "allowed-list": [
+                "drupal/ai_ckeditor",
                 "drupal/canvas",
                 "drupal/entity_reference_revisions",
-                "drupal/paragraphs"
+                "drupal/field_validation",
+                "drupal/mcp_server",
+                "drupal/mcp_server_tool_bridge",
+                "drupal/paragraphs",
+                "drupal/tool"
             ]
         },
         "eddy": {

@@ -51,6 +51,8 @@ Submit bug reports and feature suggestions, or track changes in the
   prose.
 - Checks each translation in its own language, with Vale 3.27.0 or later.
 - Caches results until the text or the styles change.
+- Offers Vale as tools to AI agents and MCP clients, through the Tool API,
+  with the optional Vale tools submodule.
 
 ## Requirements
 
@@ -73,6 +75,9 @@ None are required. These are supported when they are installed:
 - [Canvas](https://www.drupal.org/project/canvas) 1.13 or later, on Drupal
   11.3 or later: the text in the components of Canvas pages can be checked.
   See [Canvas pages](docs/canvas.md).
+- [Tool API](https://www.drupal.org/project/tool) 1.0.0-beta12 or later, on
+  Drupal 10.5 or later: the Vale tools submodule offers Vale to AI agents and
+  MCP clients. See [Tools for AI agents and MCP clients](docs/tools.md).
 
 ## Installation
 
@@ -266,6 +271,18 @@ field, and other alerts are in the response's `meta.vale`.
 give, without saving it. See
 [JSON:API and the check endpoint](docs/api.md).
 
+### Tools for AI agents and MCP clients
+
+The Vale tools submodule, `vale_tools`, needs the Tool API. It offers three
+tools: `vale_lint_text` checks a text, `vale_lint_field` checks a text as a
+save of one field would, and `vale_list_rules` lists the rules. The Tool
+API's `tool_ai_connector` gives them to the AI module and AI Agents, and MCP
+Server Tool Bridge gives them to MCP clients. A call needs the **Use the Vale
+check endpoint** permission, counts against the check endpoint's limits, and
+stores nothing. See
+[Tools for AI agents and MCP clients](docs/tools.md), which has an example
+agent prompt.
+
 ### Findings while editing
 
 Authors see findings while they type, in each field Vale checks. In
@@ -294,6 +311,8 @@ a value. See
 - [Checking in the browser](docs/browser.md): the browser build, its
   configuration and the library for editor plugins.
 - [JSON:API and the check endpoint](docs/api.md): responses and requests.
+- [Tools for AI agents and MCP clients](docs/tools.md): the Vale tools
+  submodule, its tools and an example agent prompt.
 
 The module's help page, at **Help > Vale**, and its help topics cover the
 same tasks in the admin UI.
