@@ -11,6 +11,7 @@ use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\vale\Alert;
 use Drupal\vale\AlertCollector;
 use Drupal\vale\FieldLinter;
+use Drupal\vale\FindingMessage;
 use Drupal\vale\PublishState;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Validator\Constraint;
@@ -34,6 +35,8 @@ final class ValeTextConstraintValidator extends ConstraintValidator implements C
    *   The config factory.
    * @param \Drupal\Core\Routing\RouteMatchInterface $routeMatch
    *   The current route match.
+   * @param \Drupal\vale\FindingMessage $findingMessage
+   *   The finding message builder.
    */
   public function __construct(
     protected FieldLinter $fieldLinter,
@@ -41,6 +44,7 @@ final class ValeTextConstraintValidator extends ConstraintValidator implements C
     protected PublishState $publishState,
     protected ConfigFactoryInterface $configFactory,
     protected RouteMatchInterface $routeMatch,
+    protected FindingMessage $findingMessage,
   ) {}
 
   /**
@@ -53,6 +57,7 @@ final class ValeTextConstraintValidator extends ConstraintValidator implements C
       $container->get('vale.publish_state'),
       $container->get('config.factory'),
       $container->get('current_route_match'),
+      $container->get('vale.finding_message'),
     );
   }
 
@@ -68,6 +73,10 @@ final class ValeTextConstraintValidator extends ConstraintValidator implements C
     // Each message names its field. Drupal drops a message that repeats
     // another, so the same alert in two fields would otherwise show once.
     $label = (string) $value->getFieldDefinition()->getLabel();
+    // A component is named too, as it is when its host is published.
+    $component = $this->findingMessage->component($entity);
+    $message = $component ? FindingMessage::COMPONENT_ALERT : $constraint->message;
+    $unchecked_message = $component ? FindingMessage::COMPONENT_UNCHECKED : $constraint->uncheckedMessage;
 
     // In publish-only mode an error stops only the save that publishes, and
     // ValeTree reports it on the entity rather than here. JSON:API drops
@@ -93,10 +102,7 @@ final class ValeTextConstraintValidator extends ConstraintValidator implements C
         }
         elseif (!$publish_only) {
           $unchecked = FindingList::forRoute($this->routeMatch);
-          $unchecked->add($constraint->uncheckedMessage, [
-            '@field' => $named,
-            '@reason' => $result->reason,
-          ]);
+          $unchecked->add($unchecked_message, $component + $this->findingMessage->unchecked($named, $result->reason));
           $unchecked->addTo($this->context, $constraint, $located->path());
         }
         continue;
@@ -107,13 +113,7 @@ final class ValeTextConstraintValidator extends ConstraintValidator implements C
           $this->alertCollector->add($entity, $field, $located->delta, $alert, $place);
         }
         elseif (!$publish_only) {
-          $errors->add($constraint->message, [
-            '@field' => $named,
-            '@rule' => $alert->rule,
-            '@message' => $alert->message,
-            '@line' => $alert->line,
-            '@match' => $alert->match,
-          ]);
+          $errors->add($message, $component + $this->findingMessage->alert($named, $alert));
         }
       }
       $errors->addTo($this->context, $constraint, $located->path());

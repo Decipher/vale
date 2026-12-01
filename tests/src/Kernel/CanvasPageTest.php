@@ -522,7 +522,7 @@ final class CanvasPageTest extends KernelTestBase {
 
     $this->workspaces['stage']->publish();
     $warnings = array_map(strval(...), $this->container->get('messenger')->all()['warning'] ?? []);
-    $this->assertStringStartsWith('canvas_page "Opening hours", Components &gt; Notice &gt; heading: Demo.Very:', $warnings[0]);
+    $this->assertStringStartsWith('Page "Opening hours", Components &gt; Notice &gt; heading: Demo.Very:', $warnings[0]);
   }
 
   /**

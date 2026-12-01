@@ -12,6 +12,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\vale\Alert;
 use Drupal\vale\AlertCollector;
 use Drupal\vale\FieldLinter;
+use Drupal\vale\FindingMessage;
 use Drupal\vale\PublishState;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Validator\Constraint;
@@ -49,6 +50,8 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
    *   The config factory.
    * @param \Drupal\Core\Routing\RouteMatchInterface $routeMatch
    *   The current route match.
+   * @param \Drupal\vale\FindingMessage $findingMessage
+   *   The finding message builder.
    */
   public function __construct(
     protected FieldLinter $fieldLinter,
@@ -56,6 +59,7 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
     protected PublishState $publishState,
     protected ConfigFactoryInterface $configFactory,
     protected RouteMatchInterface $routeMatch,
+    protected FindingMessage $findingMessage,
   ) {}
 
   /**
@@ -68,6 +72,7 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
       $container->get('vale.publish_state'),
       $container->get('config.factory'),
       $container->get('current_route_match'),
+      $container->get('vale.finding_message'),
     );
   }
 
@@ -90,6 +95,9 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
     $errors = FindingList::forRoute($this->routeMatch);
     $canvas_api = FindingList::isCanvasApi($this->routeMatch);
     $fail_closed = (bool) $this->configFactory->get('vale.settings')->get('fail_closed');
+    // A component saved by itself is named, as it is when its host is
+    // published.
+    $component = $this->findingMessage->component($value);
     foreach ($value->getFieldDefinitions() as $name => $definition) {
       foreach ($this->fieldLinter->lintValues($value->get($name)) as $located) {
         $result = $located->result;
@@ -104,20 +112,11 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
         // ValeText notes unchecked text in the entity's own fields, unless
         // it refuses the save.
         if (!$result->isChecked() && $fail_closed) {
-          $list->add($constraint->uncheckedFieldMessage, [
-            '@field' => $named,
-            '@reason' => $result->reason,
-          ]);
+          $list->add($component ? $constraint->uncheckedMessage : $constraint->uncheckedFieldMessage, $component + $this->findingMessage->unchecked($named, $result->reason));
         }
         foreach ($result->isChecked() ? $result->alerts : [] as $alert) {
           if ($alert->level === Alert::ERROR) {
-            $list->add($constraint->fieldMessage, [
-              '@field' => $named,
-              '@rule' => $alert->rule,
-              '@message' => $alert->message,
-              '@line' => $alert->line,
-              '@match' => $alert->match,
-            ]);
+            $list->add($component ? $constraint->message : $constraint->fieldMessage, $component + $this->findingMessage->alert($named, $alert));
           }
         }
         if ($list !== $errors) {
@@ -192,12 +191,7 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
         $this->alertCollector->markLinted();
         if (!$result->isChecked()) {
           if ($this->configFactory->get('vale.settings')->get('fail_closed')) {
-            $errors->add($constraint->uncheckedMessage, [
-              '@type' => (string) $component->getEntityType()->getLabel(),
-              '@bundle' => $this->alertCollector->label($component),
-              '@field' => (string) $definition->getLabel(),
-              '@reason' => $result->reason,
-            ]);
+            $errors->add($constraint->uncheckedMessage, $this->findingMessage->component($component) + $this->findingMessage->unchecked((string) $definition->getLabel(), $result->reason));
           }
           else {
             $this->alertCollector->addUnchecked($result->reason);
@@ -212,15 +206,7 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
           // Validating the component by itself, as the Paragraphs widget
           // does, listed this error as a warning. Here it refuses the save.
           $this->alertCollector->remove($component, $name, $delta, $alert);
-          $errors->add($constraint->message, [
-            '@type' => (string) $component->getEntityType()->getLabel(),
-            '@bundle' => $this->alertCollector->label($component),
-            '@field' => (string) $definition->getLabel(),
-            '@rule' => $alert->rule,
-            '@message' => $alert->message,
-            '@line' => $alert->line,
-            '@match' => $alert->match,
-          ]);
+          $errors->add($constraint->message, $this->findingMessage->component($component) + $this->findingMessage->alert((string) $definition->getLabel(), $alert));
         }
       }
     }
