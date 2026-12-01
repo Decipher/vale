@@ -107,4 +107,24 @@ class ValeViewsHooks {
     return $data;
   }
 
+  /**
+   * Implements hook_config_schema_info_alter().
+   *
+   * The content report view sets the table style's CSS class, which Drupal
+   * 11.2 added. Drupal 10 and 11.0 to 11.1 have no schema for it, so this adds
+   * one there. It does nothing on later versions.
+   *
+   * @param array<string, array<string, mixed>> $definitions
+   *   The config schema definitions.
+   */
+  #[Hook('config_schema_info_alter')]
+  public function configSchemaInfoAlter(array &$definitions): void {
+    if (isset($definitions['views.style.table'])) {
+      $definitions['views.style.table']['mapping']['class'] ??= [
+        'type' => 'string',
+        'label' => 'Table class',
+      ];
+    }
+  }
+
 }

@@ -229,3 +229,15 @@ function vale_base_field_override_delete(FieldConfigInterface $field): void {
 function vale_views_data(): array {
   return \Drupal::service(ValeViewsHooks::class)->viewsData();
 }
+
+/**
+ * Implements hook_config_schema_info_alter().
+ *
+ * Drupal 11.1 and later never call it, and coverage is measured there.
+ *
+ * @codeCoverageIgnore
+ */
+#[LegacyHook]
+function vale_config_schema_info_alter(array &$definitions): void {
+  \Drupal::service(ValeViewsHooks::class)->configSchemaInfoAlter($definitions);
+}
