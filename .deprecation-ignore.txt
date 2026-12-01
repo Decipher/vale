@@ -83,9 +83,9 @@
 # Drush's own classes, from the DebugClassLoader. They are Drush's to fix.
 %might add "[^"]+" as a native return type declaration in the future\. Do the same in (implementation|child class) "Drush\\%
 
-# vale's own view. Drupal 11.2 adds a table CSS class to a view without one,
-# with this deprecation. Drupal 10's schema has no such key, so the view
-# cannot carry it while vale supports Drupal 10.
+# The view that vale 1.0.1 shipped, which ReportViewUpdateTest installs. It has
+# no table CSS class, so Drupal 11.2 and later warn when it is saved. The view
+# that vale ships now sets the class, and ReportViewConfigTest checks it.
 %^The update to add a default table CSS class for view "vale_findings" is deprecated in drupal:11\.2\.0%
 
 # Procedural hooks in .module files, deprecated in drupal:11.5.0.
