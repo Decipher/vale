@@ -68,9 +68,6 @@ node.page.body`) to see it. Provisioning also installs the Vale binary, its
 configuration and the settings that point the site at them, so the stack
 lints as soon as it is up. Set `DEV_CONTENT=0` or `DEV_VALE=0` to skip either.
 
-Drupal 12 core has no `text_with_summary` field, so provisioning skips the
-recipe there, and the site has no Page content type.
-
 ### Drupal versions
 
 The `DRUPAL_VERSION` variable sets the Drupal version that the build assembles. It defaults to `extra.eddy.drupal-version` in `composer.dev.json`, the newest Drupal major this extension targets that has a stable release.
