@@ -7,8 +7,11 @@ This guide is for developers working on this extension. Follow it to build a loc
 1. Install the following tools:
    - PHP with SQLite support
    - Composer
-   - Node.js with npm, which the build uses
-   - [Ahoy](https://github.com/ahoy-cli/ahoy)
+   - Node.js with npm, for the packages in `package.json`
+   - Make
+   - [Ahoy](https://github.com/ahoy-cli/ahoy), optional, as an alternative to `make`
+
+   Or skip them and open the repository in its [dev container](https://eddy.drevops.com/development/dev-container), in Codespaces, DevPod or VS Code, which has them all.
 2. Clone this repository.
 3. Build the site:
 
@@ -153,7 +156,7 @@ To pick a new port, delete the `WEBSERVER_PORT` line from `.env` and run the sta
 
 The assemble, start and stop commands stop only the webserver that serves the `build/web` directory of this project. Another process on the port keeps running, such as the server of another project that recorded the same port. In that case, the start command fails and names the process. Stop that process, or set `WEBSERVER_PORT` in `.env` to a free port.
 
-The site's database is the SQLite file `/tmp/site_vale.sqlite`. To browse its tables, open the file in [DB Browser for SQLite](https://sqlitebrowser.org/).
+The site's database is the SQLite file `/tmp/site_vale.sqlite`, or `build/site_vale.sqlite` on Windows. To browse its tables, open the file in [DB Browser for SQLite](https://sqlitebrowser.org/).
 
 ### Step-debugging with XDebug
 
