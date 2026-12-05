@@ -62,7 +62,9 @@ The `info` command prints a read-only summary of the environment, such as the PH
 The `reset` command stops the development server and the browser that the FunctionalJavascript tests use, and removes the `build`, `.logs` and `vendor` directories.
 
 The provisioned site also applies `recipes/dev_content`, which creates a
-**Page** content type whose body is checked with Vale. Create a Page or
+**Page** content type whose body is checked with Vale, and
+`recipes/dev_editor`, which adds the **Vale findings** button to the Basic
+HTML editor, so findings are marked in the text as you type. Create a Page or
 run `make drush vale:check node.page.body` (or `ahoy drush vale:check
 node.page.body`) to see it. Provisioning also installs the Vale binary, its
 configuration and the settings that point the site at them, so the stack
