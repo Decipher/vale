@@ -66,10 +66,9 @@ The provisioned site also applies `recipes/dev_content`, which creates a
 run `make drush vale:check node.page.body` (or `ahoy drush vale:check
 node.page.body`) to see it. Provisioning also installs the Vale binary, its
 configuration and the settings that point the site at them, so the stack
-lints as soon as it is up. Set `DEV_CONTENT=0` or `DEV_VALE=0` to skip either.
-
-Drupal 12 core has no `text_with_summary` field, so provisioning skips the
-recipe there, and the site has no Page content type.
+lints as soon as it is up. If the styles can't be downloaded, the site
+checks with Vale's built-in style until a later provision downloads them.
+Set `DEV_CONTENT=0` or `DEV_VALE=0` to skip either.
 
 ### Drupal versions
 
