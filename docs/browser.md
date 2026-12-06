@@ -144,6 +144,31 @@ endpoint** permission.
 The error's message gives the HTTP status, such as `Vale check: HTTP 429`.
 Catch it, and try again later for a 429 or a 503.
 
+### Outside Drupal
+
+A page that is not served by Drupal, such as a decoupled frontend, can load
+the same files with its own `drupalSettings.vale`. Its server checks need
+the user signed in another way, such as with an OAuth bearer token.
+
+`Drupal.vale.request(url, init)` sends the library's requests to the site:
+the CSRF token and each `POST /vale/check`. It is `fetch()`. Replace it,
+before or after the library loads, to sign each request in:
+
+```js
+Drupal.vale = Drupal.vale || {};
+Drupal.vale.request = (url, init) =>
+  fetch(url, {
+    ...init,
+    credentials: 'omit',
+    headers: { ...init.headers, Authorization: `Bearer ${accessToken}` },
+  });
+```
+
+Leave `token` out of `drupalSettings.vale.browser`. The library then asks
+for no CSRF token and sends none, as Drupal only checks one for a request
+with a session. The site must accept the token on `/vale/check`, such as
+with Simple OAuth, and allow the page's origin with CORS.
+
 The save is still the authority. The server checks every save with the
 CLI, so text that skips the browser check cannot publish an error. When
 Vale cannot run on the server, the save goes through with a notice, unless

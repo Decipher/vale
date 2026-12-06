@@ -125,9 +125,13 @@ function response(status, body = {}, headers = {}) {
  *   - worker: called with each message the stub worker gets, and the worker.
  *   - check: called with the text of each POST /vale/check, gives its
  *     response or a promise of it.
+ *   - tokenUrl: the CSRF token's URL, or null when the page gives none.
+ *   - request: a Drupal.vale.request() the page sets before the library
+ *     loads.
  *
  * @return {object}
- *   The sandbox: Drupal, the clock, the workers made and the texts checked.
+ *   The sandbox: Drupal, the clock, the workers made, the texts checked and
+ *   each request sent, with its URL and options.
  */
 function load(options = {}) {
   const time = clock();
@@ -173,7 +177,9 @@ function load(options = {}) {
     }
   }
   let tokens = 0;
+  const requests = [];
   const fetch = async (url, init) => {
+    requests.push({ url, init });
     if (url === '/session/token') {
       tokens += 1;
       // A request that is given up fails, as fetch() does when aborted.
@@ -201,7 +207,7 @@ function load(options = {}) {
       }),
     ]);
   };
-  const Drupal = {};
+  const Drupal = options.request ? { vale: { request: options.request } } : {};
   const sandbox = {
     Drupal,
     drupalSettings: {
@@ -210,7 +216,10 @@ function load(options = {}) {
           module: options.module === undefined ? '/vale.wasm' : options.module,
           worker: '/vale-worker.js',
           check: '/vale/check',
-          token: '/session/token',
+          token:
+            options.tokenUrl === undefined
+              ? '/session/token'
+              : options.tokenUrl,
         },
         formats: {},
         defaultExtension: 'md',
@@ -233,7 +242,15 @@ function load(options = {}) {
     clearTimeout: time.clearTimeout,
   };
   vm.runInNewContext(source, sandbox);
-  return { Drupal, time, workers, checked, attempts: () => attempts };
+  return {
+    Drupal,
+    time,
+    workers,
+    checked,
+    requests,
+    fetch,
+    attempts: () => attempts,
+  };
 }
 
 /**
@@ -649,4 +666,67 @@ test('a token that never comes is given up', LIMIT, async () => {
   // The next check asks for the token again.
   await page.Drupal.vale.lint(value('Second.'));
   assert.deepEqual(page.checked, ['Second.']);
+});
+
+test(
+  'a Drupal page sends the session token with its cookie',
+  LIMIT,
+  async () => {
+    const page = load({ module: null });
+    await page.Drupal.vale.lint(value('First.'));
+    await page.Drupal.vale.lint(value('Second.'));
+
+    // The token is asked for once, and each check sends it.
+    const urls = page.requests.map((request) => request.url);
+    assert.deepEqual(urls, ['/session/token', '/vale/check', '/vale/check']);
+    page.requests.forEach(({ init }) => {
+      assert.equal(init.credentials, 'same-origin');
+    });
+    assert.deepEqual(plain(page.requests[1].init.headers), {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': 'token',
+    });
+  },
+);
+
+test('a page outside Drupal signs its checks in', LIMIT, async () => {
+  // The page sets the request before the library loads, and gives no token.
+  const signed = [];
+  const page = load({
+    module: null,
+    tokenUrl: null,
+    request: (url, init) => {
+      signed.push(url);
+      return page.fetch(url, {
+        ...init,
+        credentials: 'omit',
+        headers: { ...init.headers, Authorization: 'Bearer abc' },
+      });
+    },
+  });
+  await page.Drupal.vale.lint(value('First.'));
+
+  assert.deepEqual(signed, ['/vale/check']);
+  assert.deepEqual(plain(page.requests.map((request) => request.url)), [
+    '/vale/check',
+  ]);
+  const { init } = page.requests[0];
+  assert.equal(init.credentials, 'omit');
+  assert.deepEqual(plain(init.headers), {
+    'Content-Type': 'application/json',
+    Authorization: 'Bearer abc',
+  });
+  assert.deepEqual(page.checked, ['First.']);
+});
+
+test('a request set after the library loads is used', LIMIT, async () => {
+  const page = load({ module: null, tokenUrl: null });
+  const signed = [];
+  page.Drupal.vale.request = (url, init) => {
+    signed.push(url);
+    return page.fetch(url, init);
+  };
+  await page.Drupal.vale.lint(value('First.'));
+  assert.deepEqual(signed, ['/vale/check']);
+  assert.deepEqual(page.checked, ['First.']);
 });
