@@ -201,16 +201,19 @@
    */
   async function server(value) {
     const urls = drupalSettings.vale.browser;
-    // The token is the session's, so it is asked for once.
-    if (!token) {
+    // The token is the session's, so it is asked for once. A host with no
+    // session, such as one that signs in with a bearer token, gives no token
+    // URL, and Drupal checks no token without a session.
+    if (urls.token && !token) {
       // A request that never answers would hold every later check, so it
       // is given up after a while, and the next check asks again.
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), TIMEOUT);
-      token = fetch(urls.token, {
-        credentials: 'same-origin',
-        signal: controller.signal,
-      })
+      token = Drupal.vale
+        .request(urls.token, {
+          credentials: 'same-origin',
+          signal: controller.signal,
+        })
         .then((response) => {
           // The body of an error page is not a token, so it is not kept.
           if (!response.ok) {
@@ -224,7 +227,10 @@
           throw e;
         });
     }
-    const header = await token;
+    const headers = { 'Content-Type': 'application/json' };
+    if (urls.token) {
+      headers['X-CSRF-Token'] = await token;
+    }
     const body = {
       entity_type: value.entityType,
       bundle: value.bundle,
@@ -242,13 +248,10 @@
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), TIMEOUT);
       try {
-        const answer = await fetch(urls.check, {
+        const answer = await Drupal.vale.request(urls.check, {
           method: 'POST',
           credentials: 'same-origin',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-Token': header,
-          },
+          headers,
           body: JSON.stringify(body),
           signal: controller.signal,
         });
@@ -342,6 +345,26 @@
    * @namespace
    */
   Drupal.vale = Drupal.vale || {};
+
+  /**
+   * Sends a request to the site: the CSRF token and each server check.
+   *
+   * It is fetch(). A page outside Drupal can replace it before or after this
+   * file loads, to sign the request in, such as with an Authorization header
+   * and credentials: 'omit'. Such a page also leaves out
+   * drupalSettings.vale.browser.token, as a request without a session needs
+   * no CSRF token.
+   *
+   * @param {string} url
+   *   The URL.
+   * @param {object} init
+   *   The options, as fetch() takes them.
+   *
+   * @return {Promise<Response>}
+   *   The response.
+   */
+  Drupal.vale.request =
+    Drupal.vale.request || ((url, init) => fetch(url, init));
 
   /**
    * Lints a value of a field, in the value's own language.
