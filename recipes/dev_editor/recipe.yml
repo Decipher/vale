@@ -6,8 +6,9 @@ install:
   - vale
 config:
   actions:
-    # Needs a Basic HTML editor that uses CKEditor 5. The button is only
-    # added when the toolbar does not have it yet, so the recipe can run
-    # again.
+    # Needs a Basic HTML editor that uses CKEditor 5. From Drupal 10.4 and
+    # 11.1, the button is only added when the toolbar does not have it yet.
+    # Earlier cores add it again on every run, so the provision script
+    # checks the toolbar first.
     editor.editor.basic_html:
       addItemToToolbar: valeFindings
