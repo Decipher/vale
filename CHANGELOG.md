@@ -22,6 +22,17 @@ and this project adheres to
   `vale_ai_assistant` recipe adds an AI Agents agent with the Vale tools, and
   an AI Assistant for the AI Chatbot that runs it. It checks text with Vale
   and rewrites it until Vale passes it.
+- [#3644991](https://www.drupal.org/project/vale/issues/3644991): The Vale AI
+  submodule, `vale_ai`, adds a Vale guardrail to the AI module. It checks a
+  model's answer with Vale. When Vale finds an alert at or above a level,
+  which starts at warnings, it asks the site's chat model to rewrite the
+  answer, or stops it. The site log has an entry for each answer it rewrites
+  or stops. An answer that Vale cannot check passes, and the site log says
+  why. A streamed answer passes without a check. In an answer that
+  is JSON, as AI Automators asks for, it checks and rewrites the values and
+  keeps the rest. It leaves alone the answer to a request that offers Vale's
+  tools, such as the Vale assistant.
+  Only `vale_ai` needs the AI module, 1.5 or later.
 
 ### Changed
 

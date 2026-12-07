@@ -1,0 +1,9 @@
+name: 'Vale AI test'
+type: module
+description: 'A model provider that answers with the texts a test gives it.'
+package: Testing
+core_version_requirement: ^10.5 || ^11 || ^12
+hidden: true
+dependencies:
+  - vale:vale_ai
+  - ai:ai_test

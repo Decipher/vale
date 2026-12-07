@@ -1,0 +1,16 @@
+---
+label: 'Checking AI responses with Vale'
+related:
+  - vale.overview
+  - vale.field
+---
+<h2>{% trans %}Goal{% endtrans %}</h2>
+<p>{% trans %}Have an answer from the AI module rewritten, or stopped, when it breaks the site's Vale style rules.{% endtrans %}</p>
+<h2>{% trans %}Steps{% endtrans %}</h2>
+<ol>
+  <li>{% trans %}In the <em>Manage</em> administrative menu, go to <em>Configuration</em> &gt; <em>AI</em> &gt; <em>Safety &amp; Compliance</em> &gt; <em>AI Guardrails</em>, and add a guardrail with the <em>Vale</em> plugin. Choose how to read the answer, which level of alert is acted on, and whether the answer is rewritten or stopped.{% endtrans %}</li>
+  <li>{% trans %}Under <em>AI Guardrail Sets</em>, add a set with the guardrail under <em>Post generate Guardrails</em>.{% endtrans %}</li>
+  <li>{% trans %}Pick the set as an agent's <em>Guardrail Set</em> or an automator's <em>Guardrail set</em>, or add it under <em>Global AI guardrails</em> to check every chat request.{% endtrans %}</li>
+</ol>
+<h2>{% trans %}Additional resources{% endtrans %}</h2>
+<p>{% trans %}A rewrite asks the site's default chat model for a version that Vale passes, at most twice for an answer that is not JSON. A streamed answer passes without a check. In an answer that is JSON, each value is checked and rewritten on its own, at most twice for each value, and the rest is kept. The answer to a request that offers Vale's tools, such as the Vale assistant, is not checked. An answer that Vale cannot check passes, and the site log says why. A rewrite that Vale cannot check is not used. Each check uses one of the check endpoint's four slots for running Vale. The file docs/guardrail.md in the Vale module has more.{% endtrans %}</p>

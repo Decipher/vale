@@ -1,0 +1,31 @@
+ai.guardrail.settings.vale:
+  type: mapping
+  label: 'Vale guardrail settings'
+  mapping:
+    markup:
+      type: string
+      label: 'Markup the response is read as'
+      constraints:
+        Choice:
+          choices:
+            - md
+            - html
+            - txt
+    level:
+      type: string
+      label: 'Lowest level that is acted on'
+      constraints:
+        Choice:
+          choices:
+            - suggestion
+            - warning
+            - error
+    action:
+      type: string
+      label: 'What is done with a response that has alerts'
+      constraints:
+        Choice:
+          choices:
+            - rewrite
+            - rewrite_stop
+            - stop

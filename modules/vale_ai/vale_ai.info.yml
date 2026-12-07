@@ -1,0 +1,8 @@
+name: 'Vale AI'
+type: module
+description: 'Checks text from the AI module with Vale, as a guardrail.'
+package: Text
+core_version_requirement: ^10.5 || ^11 || ^12
+dependencies:
+  - vale:vale
+  - ai:ai (>=1.5)

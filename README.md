@@ -54,6 +54,8 @@ Submit bug reports and feature suggestions, or track changes in the
 - Caches results until the text or the styles change.
 - Offers Vale as tools to AI agents and MCP clients, through the Tool API,
   with the optional Vale tools submodule.
+- Checks the answers of the AI module's models, as a guardrail that rewrites
+  or stops them, with the optional Vale AI submodule.
 
 ## Requirements
 
@@ -79,6 +81,9 @@ None are required. These are supported when they are installed:
 - [Tool API](https://www.drupal.org/project/tool) 1.0.0-beta12 or later, on
   Drupal 10.5 or later: the Vale tools submodule offers Vale to AI agents and
   MCP clients. See [Tools for AI agents and MCP clients](docs/tools.md).
+- [AI](https://www.drupal.org/project/ai) 1.5 or later: the Vale AI submodule
+  checks AI answers as a guardrail. See
+  [A guardrail for AI responses](docs/guardrail.md).
 
 ## Installation
 
@@ -284,6 +289,15 @@ stores nothing. The `vale_ai_assistant` recipe sets up the AI module's
 chatbot to check and fix text with them. See
 [Tools for AI agents and MCP clients](docs/tools.md), which has an example
 agent prompt.
+
+### A guardrail for AI responses
+
+The Vale AI submodule, `vale_ai`, needs the AI module. It adds a **Vale**
+guardrail, which checks what a model answers with the site's Vale
+configuration. When Vale finds an alert at or above a level, it asks a model
+to rewrite the answer, or stops it. Put it in a guardrail set for one agent,
+one AI Automators field, or every chat request on the site. An answer that Vale cannot check passes, and the site log says why.
+See [A guardrail for AI responses](docs/guardrail.md).
 
 ### Findings while editing
 

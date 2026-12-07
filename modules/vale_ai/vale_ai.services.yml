@@ -1,0 +1,8 @@
+services:
+  vale_ai.guarded_request:
+    class: Drupal\vale_ai\GuardedRequest
+  vale_ai.guarded_request_subscriber:
+    class: Drupal\vale_ai\EventSubscriber\GuardedRequestSubscriber
+    arguments: ['@vale_ai.guarded_request']
+    tags:
+      - { name: event_subscriber }

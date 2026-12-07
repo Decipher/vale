@@ -68,6 +68,9 @@ class AiAssistantRecipeTest extends KernelTestBase {
     $agent = $storage->getStorage('ai_agent')->load('vale_style_editor');
     $this->assertInstanceOf(ConfigEntityInterface::class, $agent);
     $this->assertSame(array_fill_keys(self::TOOLS, TRUE), $agent->get('tools'));
+    // The chat window shows a table as plain text, so alerts are bullets.
+    $this->assertStringContainsString('one bullet', $agent->get('system_prompt'));
+    $this->assertStringContainsString('Do not use a table', $agent->get('system_prompt'));
 
     // Each tool is a function the AI module can call.
     $functions = $this->container->get('plugin.manager.ai.function_calls');

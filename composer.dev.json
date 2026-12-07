@@ -35,6 +35,7 @@
         "drupal-lenient": {
             "allowed-list": [
                 "drupal/ai_agents",
+                "drupal/ai_context",
                 "drupal/ai_ckeditor",
                 "drupal/canvas",
                 "drupal/entity_reference_revisions",

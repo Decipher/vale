@@ -36,6 +36,27 @@
 %^Using @Block annotation for plugin with ID ai_(deepchat|chatbot)_block is deprecated%
 %^Using @EntityType annotation for plugin with ID modeler_api_[a-z_]+ is deprecated%
 
+# The AI module and Key, which it needs, are test-only dependencies of the
+# vale_ai guardrail tests. Their classes lack native return types, from the
+# DebugClassLoader, and their .module files hold code that core 11.5 wants in
+# classes.
+# AI .module code: https://git.drupalcode.org/project/ai/-/work_items/3586875
+# Native return types in AI and Key, and Key's .module code: no upstream issue
+# found (searched 2026-12-07).
+%might add "[^"]+" as a native return type declaration in the future\. Do the same in (implementation|child class) "Drupal\\(ai|key)\\%
+%^Code in (ai|key)\.module is deprecated in drupal:11\.5\.0%
+
+# AI Automators, a submodule of the AI module, and Token, which it needs, are
+# test-only dependencies of ValeGuardrailAutomatorTest. They have the same
+# deprecations as the AI module, above.
+# AI .module code: https://git.drupalcode.org/project/ai/-/work_items/3586875
+# The rest, and Token: no upstream issue found (searched 2026-12-10).
+%^ai_automators_requirements without a #\[LegacyRequirementsHook\] attribute is deprecated%
+%^Using @EntityType annotation for plugin with ID automator[a-z_]+ is deprecated%
+%^The "Drupal\\ai_automators\\Plugin\\Action\\[A-Za-z]+::execute\(\)" method will require a new "object\|null \$object" argument%
+%might add "[^"]+" as a native return type declaration in the future\. Do the same in (implementation|child class) "Drupal\\(ai_automators|token)\\%
+%^Code in (ai_automators|token)\.module is deprecated in drupal:11\.5\.0%
+
 # paragraphs.install calls module_set_weight(). vale does not.
 # https://www.drupal.org/i/3615094
 %^module_set_weight\(\) is deprecated in drupal:11\.5\.0%

@@ -26,10 +26,12 @@ NEON
   echo "[ai] Drupal $version cannot run the AI module, so it is not added."
   exit 0
 fi
-if [ -d build/web/modules/contrib/ai_agents ]; then
+if [ -d build/web/modules/contrib/ai_agents ] && [ -d build/web/modules/contrib/token ] && [ -d build/web/modules/contrib/ai_context ]; then
   exit 0
 fi
-packages=('drupal/ai:^1.5@beta' 'drupal/ai_agents:^1.3')
+# AI Automators, which ValeGuardrailAutomatorTest runs, needs Token. The
+# test also runs the guardrail with Context Control Center.
+packages=('drupal/ai:^1.5@beta' 'drupal/ai_agents:^1.3' 'drupal/token:^1.15' 'drupal/ai_context:^1.0')
 # The development site's chatbot needs a model provider. CI makes no calls to
 # one, so it does not get it.
 if [ -z "${CI:-}" ]; then
