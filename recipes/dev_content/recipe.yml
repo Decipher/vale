@@ -2,6 +2,7 @@ name: 'Vale dev content'
 description: 'Provides a Page content type whose body is checked with Vale, so a fresh development site has a field to test Vale against.'
 type: 'Content type'
 install:
+  - field
   - node
   - text
   - vale
@@ -22,7 +23,7 @@ config:
         langcode: en
         field_name: body
         entity_type: node
-        type: text_with_summary
+        type: text_long
         settings: {  }
         locked: false
         cardinality: 1
@@ -44,10 +45,9 @@ config:
         default_value: {  }
         default_value_callback: ''
         # Empty settings: the field type's defaults apply at runtime, which
-        # keeps this valid on cores whose text_with_summary settings schema
-        # differs.
+        # keeps this valid on every core the module supports.
         settings: {  }
-        field_type: text_with_summary
+        field_type: text_long
         third_party_settings:
           vale:
             enabled: true
@@ -69,7 +69,7 @@ config:
             region: content
         - name: body
           options:
-            type: text_textarea_with_summary
+            type: text_textarea
             weight: 1
             region: content
         - name: status

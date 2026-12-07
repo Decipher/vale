@@ -1,0 +1,14 @@
+name: 'Vale dev editor'
+description: 'Adds the Vale findings button to the Basic HTML editor, so a development site marks findings in the text as the author types.'
+type: 'Text format editor'
+install:
+  - ckeditor5
+  - vale
+config:
+  actions:
+    # Needs a Basic HTML editor that uses CKEditor 5. From Drupal 10.4 and
+    # 11.1, the button is only added when the toolbar does not have it yet.
+    # Earlier cores add it again on every run, so the provision script
+    # checks the toolbar first.
+    editor.editor.basic_html:
+      addItemToToolbar: valeFindings

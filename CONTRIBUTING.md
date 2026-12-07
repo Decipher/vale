@@ -62,14 +62,15 @@ The `info` command prints a read-only summary of the environment, such as the PH
 The `reset` command stops the development server and the browser that the FunctionalJavascript tests use, and removes the `build`, `.logs` and `vendor` directories.
 
 The provisioned site also applies `recipes/dev_content`, which creates a
-**Page** content type whose body is checked with Vale. Create a Page or
+**Page** content type whose body is checked with Vale, and
+`recipes/dev_editor`, which adds the **Vale findings** button to the Basic
+HTML editor, so findings are marked in the text as you type. Create a Page or
 run `make drush vale:check node.page.body` (or `ahoy drush vale:check
 node.page.body`) to see it. Provisioning also installs the Vale binary, its
 configuration and the settings that point the site at them, so the stack
-lints as soon as it is up. Set `DEV_CONTENT=0` or `DEV_VALE=0` to skip either.
-
-Drupal 12 core has no `text_with_summary` field, so provisioning skips the
-recipe there, and the site has no Page content type.
+lints as soon as it is up. If the styles can't be downloaded, the site
+checks with Vale's built-in style until a later provision downloads them.
+Set `DEV_CONTENT=0` or `DEV_VALE=0` to skip either.
 
 ### Drupal versions
 
@@ -318,9 +319,12 @@ ahoy test-unit -- --group=wip
 ahoy test-unit -- --filter=MyUnitTest::testSomething
 ```
 
-To run PHPUnit directly, run it from `build`:
+To run PHPUnit directly, run it from `build`. Functional tests request the site at `SIMPLETEST_BASE_URL`, which `phpunit.xml` sets to `http://localhost:8000`. The `start` command can pick another port, so export the URL of that port before `cd build`:
 
 ```bash
+export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"
+export SIMPLETEST_BASE_URL="http://localhost:${WEBSERVER_PORT}"
+export BROWSERTEST_OUTPUT_DIRECTORY="$PWD/.logs/browser_output"
 cd build
 php -d pcov.directory=.. vendor/bin/phpunit \
   web/modules/custom/vale/tests/src/Unit/MyUnitTest.php

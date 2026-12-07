@@ -6,9 +6,10 @@
 # drush vale:install, writes the .vale.ini beside the web root, syncs the
 # styles it asks for, and points settings.php at both, so the stack lints
 # as soon as it is up. No-ops when DEV_VALE is 0/false/no/off, and degrades
-# to a notice when the binary or the styles cannot be downloaded, such as
-# in an offline build, so provisioning never fails on the network. The
-# current working directory is the project root.
+# to a notice when the binary cannot be downloaded, such as in an offline
+# build, so provisioning never fails on the network. When only the styles
+# cannot be downloaded, the site still checks with Vale's built-in style.
+# The current working directory is the project root.
 
 set -eu
 
@@ -30,8 +31,14 @@ if [ ! -x "$binary" ]; then
   fi
 fi
 
-# The README's starting configuration.
-if [ ! -f "$ini" ]; then
+# The first line of the configuration written when the styles could not be
+# synced. A later run finds it and tries the styles again.
+fallback="# Vale's built-in style only: the styles could not be synced."
+
+# The README's starting configuration. It also replaces the built-in-only
+# configuration of an earlier run, so the styles are tried again.
+ours=0
+if [ ! -f "$ini" ] || [ "$(head -n 1 "$ini")" = "$fallback" ]; then
   echo "[dev-vale] Writing $ini"
   cat > "$ini" <<'EOF'
 StylesPath = styles
@@ -40,15 +47,30 @@ Packages = Microsoft
 [*]
 BasedOnStyles = Vale, Microsoft
 EOF
+  ours=1
 fi
 
 # The styles the configuration asks for; the Microsoft package is the sign
-# the sync completed rather than left a partial directory.
+# the sync completed rather than left a partial directory. When the sync
+# fails, the configuration written here falls back to Vale's built-in
+# style, which needs no download. A configuration someone else wrote is
+# left alone.
 if [ ! -d "$PWD/build/styles/Microsoft" ]; then
   echo "[dev-vale] Syncing the styles"
   if ! (cd "$PWD/build" && ./bin/vale sync); then
-    echo "[dev-vale] The styles could not be synced; skipping."
-    exit 0
+    if [ "$ours" = 1 ]; then
+      echo "[dev-vale] The styles could not be synced; checking with Vale's built-in style until a later provision syncs them."
+      mkdir -p "$PWD/build/styles"
+      cat > "$ini" <<EOF
+$fallback
+StylesPath = styles
+
+[*]
+BasedOnStyles = Vale
+EOF
+    else
+      echo "[dev-vale] The styles could not be synced; $ini may ask for styles that are missing."
+    fi
   fi
 fi
 
