@@ -200,7 +200,9 @@ languages with no model or no spelling dictionary. See
 A Canvas page keeps its text in the props of its components, not in text
 fields. Turn the check on for them on the **Canvas** tab of **Configuration >
 Content authoring > Vale**. An error refuses the publish, and Canvas's
-review panel links it to its component. See [Canvas pages](docs/canvas.md).
+review panel links it to its component. The Canvas content list gives each
+page a **Vale findings** link to its alerts in the content report. See
+[Canvas pages](docs/canvas.md).
 
 ![Canvas refuses to publish a page, and its review panel lists the finding with a link to the component](docs/screenshots/canvas-publish-refused.png)
 
@@ -262,7 +264,8 @@ loaded, and `vale:sync` downloads the styles again after you change
 
 **Reports > Prose linting** lists the alerts in stored content, with
 filters for bundle, level and rule, a link to each item, and a CSV export of
-what the filters show. It needs Views.
+what the filters show. It needs Views. Add the root type and ID to its path,
+such as `/admin/reports/vale/canvas_page/1`, for the alerts in one item.
 
 Fill it with **Check content** on that page, which scans the bundles you pick
 in a batch, or with `dr vale:lint --save` from cron or CI. You can also

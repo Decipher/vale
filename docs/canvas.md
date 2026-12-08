@@ -41,6 +41,16 @@ component and prop too. In the report, **Found in** reads
 `components > Hero > heading`, and JSON output adds the component instance's
 UUID and the prop name by themselves. The CSV export has columns for both.
 
+In the Canvas content list, each page has a **Vale findings** operation. It
+opens the content report for that page alone, at
+`/admin/reports/vale/canvas_page/1`, and the report's CSV export link keeps
+the page. Only users with the **View the prose linting report** permission
+see it. Every page has the operation, even one with no alerts, and the
+report then says so. Canvas caches the list by permission, so a link that
+depends on the report's rows would go stale. The operation needs the
+`vale_findings` view with its root type and root ID arguments. A site whose
+view has arguments of its own keeps them, and the update says so.
+
 The settings are third-party settings on the
 `core.base_field_override.canvas_page.canvas_page.components` configuration,
 so they are exported with the rest of the site's configuration.

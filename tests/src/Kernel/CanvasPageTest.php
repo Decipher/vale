@@ -8,6 +8,7 @@ use Composer\InstalledVersions;
 use Drupal\canvas\AutoSave\AutoSaveManager;
 use Drupal\canvas\ComponentSource\ComponentSourceManager;
 use Drupal\canvas\Controller\ApiAutoSaveController;
+use Drupal\canvas\Controller\ApiContentControllers;
 use Drupal\canvas\Entity\Page;
 use Drupal\Component\Utility\Html;
 use Drupal\Core\Entity\EntityConstraintViolationListInterface;
@@ -523,6 +524,50 @@ final class CanvasPageTest extends KernelTestBase {
     $this->workspaces['stage']->publish();
     $warnings = array_map(strval(...), $this->container->get('messenger')->all()['warning'] ?? []);
     $this->assertStringStartsWith('Page "Opening hours", Components &gt; Notice &gt; heading: Demo.Very:', $warnings[0]);
+  }
+
+  /**
+   * Tests the link from the Canvas content list to a page's findings.
+   *
+   * Canvas shows the operation only to a user who can open its URL, which
+   * is the report's own permission.
+   */
+  public function testContentOperation(): void {
+    $this->installConfig(['views']);
+    $this->container->get('config.installer')->installOptionalConfig();
+    $this->container->get('router.builder')->rebuild();
+    $page = $this->page();
+    $page->save();
+
+    $operations = $this->container->get('module_handler')->invokeAll('canvas_content_operation', [$page]);
+    $this->assertSame('Vale findings', (string) $operations['vale_findings']['title']);
+    $this->assertSame('/admin/reports/vale/canvas_page/' . $page->id(), $operations['vale_findings']['url']->toString());
+
+    $this->setUpCurrentUser(permissions: [Page::EDIT_PERMISSION]);
+    $item = $this->listItem((int) $page->id());
+    $this->assertArrayNotHasKey('vale_findings', $item['links']);
+    $this->assertArrayNotHasKey('vale_findings', $item['linkLabels'] ?? []);
+
+    $this->setUpCurrentUser(permissions: [Page::EDIT_PERMISSION, 'view vale report']);
+    $item = $this->listItem((int) $page->id());
+    $this->assertSame('/admin/reports/vale/canvas_page/' . $page->id(), $item['links']['vale_findings']);
+    $this->assertSame('Vale findings', $item['linkLabels']['vale_findings']);
+  }
+
+  /**
+   * Gives one page's item from the Canvas content list.
+   *
+   * @param int $id
+   *   The page's ID.
+   *
+   * @return array<string, mixed>
+   *   The item, with its links and their labels.
+   */
+  private function listItem(int $id): array {
+    $response = $this->container->get(ApiContentControllers::class)->list(Page::ENTITY_TYPE_ID, Request::create('/canvas/api/v0/content/canvas_page'));
+    $data = json_decode((string) $response->getContent(), TRUE, 512, JSON_THROW_ON_ERROR);
+    $this->assertIsArray($data);
+    return array_column($data['data'], NULL, 'id')[$id];
   }
 
   /**

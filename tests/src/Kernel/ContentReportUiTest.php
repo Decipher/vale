@@ -6,6 +6,7 @@ namespace Drupal\Tests\vale\Kernel;
 
 use Drupal\Core\Database\Database;
 use Drupal\Core\Form\FormState;
+use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\paragraphs\Entity\Paragraph;
@@ -123,6 +124,55 @@ class ContentReportUiTest extends KernelTestBase {
 
     $this->assertSame(['page' => 'page'], FindingStorage::bundleOptions());
     $this->assertSame(['error', 'warning', 'suggestion', 'unchecked'], array_keys(FindingStorage::levelOptions()));
+  }
+
+  /**
+   * Tests the report for one top-level entity, at its own path.
+   *
+   * The path adds the root type and ID, such as
+   * /admin/reports/vale/node/1. The export link keeps them.
+   */
+  public function testOneRoot(): void {
+    $this->container->get('vale.finding_storage')->add([
+      new Finding('node', '2', 'Other', 'page', 'field_text', 0, new Alert('Demo.Very', Alert::ERROR, 'Avoid it.', 1, 1, 4, 'very')),
+      new Finding('taxonomy_term', '1', 'Term', 'tags', 'field_text', 0, new Alert('Demo.Very', Alert::ERROR, 'Avoid it.', 1, 1, 4, 'very')),
+    ]);
+    $url = Url::fromRoute('view.vale_findings.page_1', ['arg_0' => 'node', 'arg_1' => '1']);
+    $this->assertSame('/admin/reports/vale/node/1', $url->toString());
+
+    // The path reaches the view, and the report's other paths still reach
+    // their own routes.
+    $router = $this->container->get('router.no_access_checks');
+    $this->assertSame('view.vale_findings.page_1', $router->match('/admin/reports/vale/node/1')['_route']);
+    $this->assertSame('view.vale_findings.page_1', $router->match('/admin/reports/vale')['_route']);
+    $this->assertSame('vale.report_export', $router->match('/admin/reports/vale/export')['_route']);
+    $this->assertSame('vale.report_scan', $router->match('/admin/reports/vale/scan')['_route']);
+
+    $view = Views::getView('vale_findings');
+    $this->assertNotNull($view);
+    $build = $view->preview('page_1', ['node', '1']);
+    $html = (string) $this->container->get('renderer')->renderInIsolation($build);
+    $this->assertStringContainsString('Guide', $html);
+    $this->assertStringNotContainsString('Other', $html);
+    $this->assertStringNotContainsString('Term', $html);
+    $this->assertStringContainsString('/admin/reports/vale/export?root_type=node&root_id=1', str_replace('&amp;', '&', $html));
+
+    // Without them, the report holds every root.
+    $view = Views::getView('vale_findings');
+    $this->assertNotNull($view);
+    $build = $view->preview('page_1');
+    $html = (string) $this->container->get('renderer')->renderInIsolation($build);
+    $this->assertStringContainsString('Other', $html);
+    $this->assertStringContainsString('Term', $html);
+    $this->assertStringContainsString('/admin/reports/vale/export"', $html);
+
+    // The export takes the same filters.
+    $response = ReportExportController::create($this->container)->export(Request::create('/admin/reports/vale/export', 'GET', ['root_type' => 'node', 'root_id' => '2']));
+    ob_start();
+    $response->sendContent();
+    $lines = array_values(array_filter(explode("\n", (string) ob_get_clean())));
+    $this->assertCount(2, $lines);
+    $this->assertStringStartsWith('node,2,', $lines[1]);
   }
 
   /**
