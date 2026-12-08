@@ -113,6 +113,8 @@ services:
     autowire: true
   Drupal\vale\Hook\ValeHelpHooks:
     autowire: true
+  Drupal\vale\Hook\ValeMenuHooks:
+    autowire: true
   Drupal\vale\Hook\ValeFormHooks:
     autowire: true
   Drupal\vale\Hook\ValeWidgetHooks:
