@@ -33,6 +33,12 @@ and this project adheres to
   keeps the rest. It leaves alone the answer to a request that offers Vale's
   tools, such as the Vale assistant.
   Only `vale_ai` needs the AI module, 1.5 or later.
+- Without `$settings['vale_binary']` or `$settings['vale_config']`, the site
+  finds `bin/vale` and `.vale.ini` beside the web root, where `vale:install`
+  and the installation steps put them. It never looks inside the web root.
+  A setting that is set still wins, and `FALSE` stops the search. The status
+  report names each file it found. `vale:install` prints the `vale_binary`
+  line only for a binary it put somewhere else.
 
 ### Changed
 

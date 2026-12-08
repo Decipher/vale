@@ -366,7 +366,7 @@ class ValeGuardrailTest extends KernelTestBase implements LoggerInterface {
     $lock->release('vale.check.2');
 
     // The log names the setting when Vale is not set up.
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $this->assertFalse($this->check('This is very good.')->stop());
     $this->assertContains("The Vale guardrail let an AI response through unchecked, because Vale could not check it: The Vale binary is not set. Set \$settings['vale_binary'] in settings.php.", $this->logged);
   }

@@ -302,7 +302,7 @@ class ContentReportTest extends KernelTestBase {
     $this->assertSame(['Guide > node.field_text:Demo.Very:error'], $this->report());
 
     // Vale is down: the checked row stays, and the refresh is queued.
-    $this->setValeSetting('vale_binary', NULL);
+    $this->setValeSetting('vale_binary', FALSE);
     $this->container->get('cache.vale')->deleteAll();
     $page->set('field_text', 'We delve.')->save();
     $this->assertSame(['Guide > node.field_text:Demo.Very:error'], $this->report());
@@ -339,7 +339,7 @@ class ContentReportTest extends KernelTestBase {
   public function testWritersRefuseWithoutVale(): void {
     $page = $this->savePage('Guide', 'This is very good.');
     $before = $this->report();
-    $this->setValeSetting('vale_binary', NULL);
+    $this->setValeSetting('vale_binary', FALSE);
     $this->container->get('cache.vale')->deleteAll();
 
     // The batch stops before it writes, and says why.

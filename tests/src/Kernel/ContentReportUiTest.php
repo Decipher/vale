@@ -337,7 +337,7 @@ class ContentReportUiTest extends KernelTestBase {
     $this->assertSame([], $this->container->get('messenger')->messagesByType('status'));
 
     // Without Vale, the form says why and cannot be submitted.
-    $this->setValeSetting('vale_binary', NULL);
+    $this->setValeSetting('vale_binary', FALSE);
     $this->container->get('cache.vale')->deleteAll();
     $form = $form_builder->getForm(ScanForm::class);
     $this->assertTrue($form['actions']['submit']['#disabled']);
