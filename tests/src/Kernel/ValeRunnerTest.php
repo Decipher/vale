@@ -211,7 +211,7 @@ class ValeRunnerTest extends KernelTestBase {
    * Tests the results when Vale is not set up.
    */
   public function testUnavailable(): void {
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $result = $this->runner()->lint('Very.');
     $this->assertSame(LintResult::UNAVAILABLE, $result->status);
     $this->assertStringContainsString('vale_binary', $result->reason);
@@ -220,7 +220,7 @@ class ValeRunnerTest extends KernelTestBase {
     $this->assertStringContainsString('not executable', $this->runner()->lint('Very.')->reason);
 
     $this->setUpVale();
-    $this->setSetting('vale_config', NULL);
+    $this->setSetting('vale_config', FALSE);
     $this->assertStringContainsString("\$settings['vale_config']", $this->runner()->lint('Very.')->reason);
     $this->setSetting('vale_config', $this->valeDirectory . '/missing.ini');
     $this->assertStringContainsString('cannot be read', $this->runner()->lint('Very.')->reason);
@@ -272,7 +272,7 @@ class ValeRunnerTest extends KernelTestBase {
       $hooks = $this->container->get('class_resolver')->getInstanceFromDefinition(ValeRequirements::class);
       $this->assertSame(RequirementSeverity::OK, $hooks->runtime()['vale']['severity']);
     }
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $this->assertSame(enum_exists(RequirementSeverity::class) ? RequirementSeverity::Warning : 1, vale_requirements('runtime')['vale']['severity']);
   }
 
@@ -340,9 +340,87 @@ class ValeRunnerTest extends KernelTestBase {
    * Tests that Vale is not run while it is not set up.
    */
   public function testProcessUnavailable(): void {
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $this->expectException(\LogicException::class);
     $this->freshEnvironment()->process(['ls-config']);
+  }
+
+  /**
+   * Tests finding Vale and .vale.ini beside the web root.
+   */
+  public function testFoundBesideWebRoot(): void {
+    // The web root is a directory in the copied configuration's directory,
+    // so its .vale.ini is beside the web root.
+    $root = $this->valeDirectory . '/web';
+    mkdir($root . '/bin', 0777, TRUE);
+    $binary = $this->valeDirectory . '/bin/vale';
+    $config = $this->valeDirectory . '/.vale.ini';
+    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_config', NULL);
+
+    // A binary inside the web root is not used.
+    copy(dirname(__DIR__, 2) . '/fixtures/bin/fake-vale', $root . '/bin/vale');
+    chmod($root . '/bin/vale', 0755);
+    $environment = $this->freshEnvironment($root);
+    $this->assertNull($environment->binary());
+    $this->assertSame($config, $environment->configPath());
+    $reason = (string) $environment->unavailableReason();
+    $this->assertStringContainsString('The Vale binary is not set', $reason);
+    $this->assertStringContainsString($binary, $reason);
+
+    // A file that is not executable is not used either.
+    mkdir($this->valeDirectory . '/bin');
+    copy(dirname(__DIR__, 2) . '/fixtures/bin/fake-vale', $binary);
+    chmod($binary, 0644);
+    $this->assertNull($this->freshEnvironment($root)->binary());
+
+    // An executable one is, and the status report says it was found.
+    chmod($binary, 0755);
+    $environment = $this->freshEnvironment($root);
+    $this->assertSame($binary, $environment->binary());
+    $this->assertNull($environment->unavailableReason());
+    $status = $environment->status();
+    $this->assertTrue($status['available']);
+    $this->assertStringContainsString("\$settings['vale_binary'] is not set, so it uses $binary, beside the web root.", $status['description']);
+    $this->assertStringContainsString("\$settings['vale_config'] is not set, so it uses $config, beside the web root.", $status['description']);
+    $this->assertStringContainsString('Its styles hold 3 rules.', $status['description']);
+
+    // A setting that is set still wins.
+    $fixture = dirname(__DIR__, 2) . '/fixtures/bin/fake-vale';
+    $this->setSetting('vale_binary', $fixture);
+    $environment = $this->freshEnvironment($root);
+    $this->assertSame($fixture, $environment->binary());
+    $this->assertStringNotContainsString('vale_binary', $environment->status()['description']);
+    $this->setSetting('vale_binary', $this->valeDirectory . '/missing');
+    $this->assertNull($this->freshEnvironment($root)->binary());
+
+    // FALSE turns the search off.
+    $this->setSetting('vale_binary', FALSE);
+    $this->assertNull($this->freshEnvironment($root)->binary());
+    $this->assertStringStartsWith("The Vale binary is not set. Set \$settings['vale_binary']", (string) $this->freshEnvironment($root)->unavailableReason());
+    $this->setSetting('vale_binary', NULL);
+
+    // A found binary that does not report its version is named.
+    $this->container->get('cache.vale')->deleteAll();
+    $_ENV['FAKE_PROBE_FAIL'] = '1';
+    try {
+      $status = $this->freshEnvironment($root)->status();
+      $this->assertFalse($status['available']);
+      $this->assertStringStartsWith("The binary at $binary, beside the web root, did not report a Vale version.", $status['description']);
+    }
+    finally {
+      unset($_ENV['FAKE_PROBE_FAIL']);
+    }
+
+    // A .vale.ini inside the web root is not used.
+    rename($config, $root . '/.vale.ini');
+    $environment = $this->freshEnvironment($root);
+    $this->assertNull($environment->configPath());
+    $reason = (string) $environment->unavailableReason();
+    $this->assertStringContainsString('The Vale configuration is not set', $reason);
+    $this->assertStringContainsString($config, $reason);
+    $this->setSetting('vale_config', FALSE);
+    $this->assertStringStartsWith("The Vale configuration is not set. Set \$settings['vale_config']", (string) $this->freshEnvironment($root)->unavailableReason());
   }
 
   /**

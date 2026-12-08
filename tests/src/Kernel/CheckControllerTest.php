@@ -107,7 +107,7 @@ class CheckControllerTest extends KernelTestBase {
     [, $response] = $this->check($this->body('It is very good! We delve.'));
     $this->assertSame(['Demo.Delve'], array_column($response['alerts'], 'rule'));
 
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     [$status, $response] = $this->check($this->body('Very.'));
     $this->assertSame(200, $status);
     $this->assertFalse($response['checked']);

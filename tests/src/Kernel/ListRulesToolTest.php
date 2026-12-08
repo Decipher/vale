@@ -67,7 +67,7 @@ class ListRulesToolTest extends KernelTestBase {
     $result = $this->container->get('tool.runner')->run('vale_list_rules', account: $this->asAccount($this->createUser([])))->getResult();
     $this->assertSame(FailureCategory::Access, $result->getFailureCategory());
 
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $result = $this->container->get('tool.runner')->run('vale_list_rules', account: $this->asAccount($this->createUser(['use vale check'])))->getResult();
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
     $this->assertSame('Vale is not available.', (string) $result->getMessage());

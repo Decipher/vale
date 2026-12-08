@@ -126,12 +126,18 @@ None are required. These are supported when they are installed:
    BasedOnStyles = Vale, Microsoft
    ```
 
-4. Point the site at both, in `settings.php`:
+4. The site finds `bin/vale` and `.vale.ini` beside the web root with no
+   setting. It never looks inside the web root. To keep either somewhere
+   else, name it in `settings.php`, and the setting wins:
 
    ```php
-   $settings['vale_binary'] = $app_root . '/../bin/vale';
-   $settings['vale_config'] = $app_root . '/../.vale.ini';
+   $settings['vale_binary'] = '/usr/local/bin/vale';
+   $settings['vale_config'] = '/etc/vale/.vale.ini';
    ```
+
+   Set either one to `FALSE` to stop the site looking for it.
+   When `--dir` puts Vale somewhere else, `vale:install` prints the
+   `vale_binary` line to add.
 
 5. Download the styles that `.vale.ini` names:
 
@@ -145,11 +151,12 @@ None are required. These are supported when they are installed:
    them. Deploy the `styles` directory with your site.
 
 6. Check **Reports > Status report**. The Vale entry shows the version and the
-   number of rules in your styles. The Vale browser build entry shows the
-   browser build's version, and warns when it differs from the binary's, is
-   older than 3.26.0, or is not under the web root. The Vale languages entry
-   lists the site's languages, and names those with no model or no spelling
-   dictionary.
+   number of rules in your styles. It also names each file it found beside
+   the web root because its setting is not set. The Vale browser build entry
+   shows the browser build's version, and warns when it differs from the
+   binary's, is older than 3.26.0, or is not under the web root. The Vale
+   languages entry lists the site's languages, and names those with no model
+   or no spelling dictionary.
 
 If you enable the module through a config import, such as `drush deploy`,
 Drupal does not install its optional config. Export `views.view.vale_findings`

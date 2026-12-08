@@ -320,7 +320,7 @@ class LanguageTest extends KernelTestBase {
     $this->assertSame('StylesPath = ' . $this->valeDirectory . "/styles\nLang = fr\n", $this->environment()->languageConfig('fr'));
 
     // Without a configuration, there is none to change.
-    $this->setSetting('vale_config', NULL);
+    $this->setSetting('vale_config', FALSE);
     $this->assertNull($this->environment()->languageConfig('fr'));
     $this->assertNull($this->environment()->modelsConfigPath());
   }
