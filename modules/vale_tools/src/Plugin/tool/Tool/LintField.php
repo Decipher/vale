@@ -36,7 +36,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'vale_lint_field',
   label: new TranslatableMarkup('Check a field value with Vale'),
-  description: new TranslatableMarkup("Checks text as a value of one field, with that field's own Vale settings, the way saving the content would. Call it on text you are about to save into the field, then fix each alert. An error-level alert stops the save. Each alert has the rule, level (error, warning or suggestion), message, line, start and end columns, and the matched words."),
+  description: new TranslatableMarkup("Checks text as a value of one field, with that field's own Vale settings, the way saving the content would. Call it on text you are about to save into the field, then fix each alert. Depending on the site's settings, an error-level alert stops every save or only a save that publishes. Each alert has the rule, level (error, warning or suggestion), message, line, start and end columns, and the matched words."),
   operation: ToolOperation::Read,
   input_definitions: [
     'entity_type' => new InputDefinition(

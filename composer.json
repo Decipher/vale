@@ -18,6 +18,9 @@
     "require": {
         "php": ">=8.3"
     },
+    "conflict": {
+        "drupal/tool": "<1.0.0-beta12"
+    },
     "suggest": {
         "ext-zip": "Needed to check text in the browser, which gets the styles as a zip."
     },

@@ -16,8 +16,10 @@ these tools, not for Vale itself.
 
 ## Installing
 
+The tools need Tool API 1.0.0-beta12 or later, which is a beta release.
+
 ```sh
-composer require drupal/tool
+composer require 'drupal/tool:^1.0@beta'
 drush en vale_tools
 ```
 
@@ -31,7 +33,7 @@ drush en tool_ai_connector
 To give them to MCP clients:
 
 ```sh
-composer require drupal/mcp_server_tool_bridge
+composer require 'drupal/mcp_server:^2.0@beta' 'drupal/mcp_server_tool_bridge:^1.0@beta'
 drush en mcp_server_tool_bridge
 ```
 
@@ -75,7 +77,8 @@ languages.
 `vale_lint_field` checks the text the way a save of that field would. The
 field's minimum level, disabled rules and level overrides apply, and so does
 any `.vale.ini` section that names the field. An error-level alert means the
-save would be refused. The field must be one that Vale checks. Use `id` for
+save would be refused, or only a save that publishes when Vale refuses error
+alerts only on publishing. The field must be one that Vale checks. Use `id` for
 text that goes into an entity that exists, as `/vale/check` does.
 
 `vale_list_rules` gives each rule's level as its rule file sets it, as
