@@ -15,6 +15,10 @@ and this project adheres to
   types. This covers CKEditor 5 without the **Vale findings** button, such as
   Basic HTML, and other editors. Only CKEditor 5 with the button is left to
   mark them in the text.
+- [#3645013](https://www.drupal.org/project/vale/issues/3645013): A large CSV
+  export of the content report could stop partway through and still look like
+  a finished download. The export now lifts PHP's time limit while it writes
+  the rows.
 
 ## 1.1.0 (2026-12-01)
 

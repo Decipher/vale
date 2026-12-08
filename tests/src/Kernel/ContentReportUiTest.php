@@ -199,6 +199,42 @@ class ContentReportUiTest extends KernelTestBase {
   }
 
   /**
+   * Tests that the export lifts PHP's time limit while it streams.
+   *
+   * The status and headers go out before the first row. If the time limit
+   * ends the request partway, the browser gets a short file and no error.
+   */
+  public function testExportTimeLimit(): void {
+    $this->container->get('vale.finding_storage')->add([
+      new Finding('node', '2', 'Sums', 'page', 'field_text', 0, new Alert('Demo.Very', Alert::ERROR, 'Avoid it.', 1, 1, 8, 'very')),
+    ]);
+    $limit = ini_get('max_execution_time');
+    $csv = '';
+    $seen = [];
+    try {
+      // A limit the test cannot hit, so it fails on the assertion, not on
+      // the timer.
+      ini_set('max_execution_time', '600');
+      $response = ReportExportController::create($this->container)->export(Request::create('/admin/reports/vale/export'));
+      ob_start(static function (string $buffer) use (&$csv, &$seen): string {
+        // Note the limit each time a row is written.
+        $csv .= $buffer;
+        $seen[] = ini_get('max_execution_time');
+        return '';
+      }, 1);
+      $response->sendContent();
+      ob_end_clean();
+    }
+    finally {
+      ini_set('max_execution_time', (string) $limit);
+    }
+
+    // The header, the two rows from setUp() and the one above.
+    $this->assertCount(4, array_filter(explode("\n", $csv)));
+    $this->assertSame(['0'], array_values(array_unique($seen)), 'No time limit applies while the rows are written.');
+  }
+
+  /**
    * Tests that a large export is read a page at a time.
    *
    * MySQL buffers a whole result set, so one query for every row can run a

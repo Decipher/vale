@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\vale\Controller;
 
+use Drupal\Component\Utility\Environment;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\vale\FindingStorage;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -79,6 +80,9 @@ final readonly class ReportExportController implements ContainerInjectionInterfa
     }
     $rows = $this->findingStorage->rows($filters);
     $response = new StreamedResponse(static function () use ($rows): void {
+      // The status and headers are already sent, so a time limit that ends
+      // the request here leaves a short file with no error. Lift it.
+      Environment::setTimeLimit(0);
       $out = new \SplFileObject('php://output', 'w');
       $out->fputcsv(array_values(self::COLUMNS), escape: '');
       foreach ($rows as $row) {
