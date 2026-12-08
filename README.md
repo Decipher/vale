@@ -45,8 +45,9 @@ Submit bug reports and feature suggestions, or track changes in the
   workspace publishing. Code that saves without validating, such as a
   migration, is not checked.
 - Lists every error in a value at once, on the field it came from.
-- Shows findings while the author types: marks in CKEditor 5, and a list
-  under text areas and text fields.
+- Shows findings while the author types: marks in CKEditor 5 with the
+  **Vale findings** button, and a list under every other text area, text
+  field and editor.
 - Reads Markdown as Markdown and HTML as HTML, so code is not checked as
   prose.
 - Checks each translation in its own language, with Vale 3.27.0 or later.

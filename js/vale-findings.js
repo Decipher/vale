@@ -281,23 +281,32 @@
      * Follows the text in a CKEditor 5 instance with no Vale plugin.
      *
      * The editor is made after it names the element, so this waits for it.
+     *
+     * @return {boolean}
+     *   TRUE when this starts following an editor.
      */
     watch() {
       const id = this.element.getAttribute('data-ckeditor5-id');
       if (!id) {
-        return;
+        return false;
       }
       const editor = ckeditorOf(this.element);
       if (!editor) {
+        // Stop waiting once the field leaves the page or the editor goes.
+        // The callers check the text now, so a later find checks it again.
         window.setTimeout(() => {
-          if (this.element.getAttribute('data-ckeditor5-id') === id) {
-            this.watch();
+          if (
+            this.element.isConnected &&
+            this.element.getAttribute('data-ckeditor5-id') === id &&
+            this.watch()
+          ) {
+            this.lint();
           }
         }, 100);
-        return;
+        return false;
       }
       if (editor === this.editor) {
-        return;
+        return false;
       }
       this.editor = editor;
       editor.model.document.on('change:data', () => {
@@ -308,7 +317,7 @@
         this.move();
         this.schedule();
       });
-      this.lint();
+      return true;
     }
 
     /**
