@@ -45,8 +45,9 @@ Submit bug reports and feature suggestions, or track changes in the
   workspace publishing. Code that saves without validating, such as a
   migration, is not checked.
 - Lists every error in a value at once, on the field it came from.
-- Shows findings while the author types: marks in CKEditor 5, and a list
-  under text areas and text fields.
+- Shows findings while the author types: marks in CKEditor 5 with the
+  **Vale findings** button, and a list under every other text area, text
+  field and editor.
 - Reads Markdown as Markdown and HTML as HTML, so code is not checked as
   prose.
 - Checks each translation in its own language, with Vale 3.27.0 or later.
@@ -270,10 +271,11 @@ give, without saving it. See
 
 Authors see findings while they type, in each field Vale checks. In
 CKEditor 5, add the **Vale findings** button to the toolbar, and each
-finding is underlined in the text. Under text areas and text fields, a
-section lists the findings. The author needs the **Use the Vale check
-endpoint** permission. The marks are advice: the save still checks every
-value on the server. See [Findings while editing](docs/editing.md).
+finding is underlined in the text. Under text areas, text fields and
+editors without the button, a section lists the findings. The author needs
+the **Use the Vale check endpoint** permission. The marks are advice: the
+save still checks every value on the server. See
+[Findings while editing](docs/editing.md).
 
 ![A text area with its three findings listed in a table under it](docs/screenshots/field-findings.png)
 

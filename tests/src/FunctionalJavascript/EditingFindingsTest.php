@@ -49,10 +49,20 @@ class EditingFindingsTest extends ValeFunctionalJavascriptTestBase {
       'image_upload' => ['status' => FALSE],
       'settings' => ['toolbar' => ['items' => ['bold', 'valeFindings']], 'plugins' => []],
     ])->save();
+    // A CKEditor 5 format without the Vale findings button, as Basic HTML is
+    // on most sites.
+    FilterFormat::create(['format' => 'basic', 'name' => 'Basic', 'filters' => []])->save();
+    Editor::create([
+      'editor' => 'ckeditor5',
+      'format' => 'basic',
+      'image_upload' => ['status' => FALSE],
+      'settings' => ['toolbar' => ['items' => ['bold']], 'plugins' => []],
+    ])->save();
     $this->drupalCreateContentType(['type' => 'page']);
     $fields = [
       'field_text' => ['text_long', 'text_textarea', ['plain_text']],
       'field_rich' => ['text_long', 'text_textarea', ['rich']],
+      'field_basic' => ['text_long', 'text_textarea', ['basic']],
       'field_title_text' => ['string', 'string_textfield', NULL],
     ];
     $display = $this->container->get('entity_display.repository')->getFormDisplay('node', 'page');
@@ -69,6 +79,7 @@ class EditingFindingsTest extends ValeFunctionalJavascriptTestBase {
     $this->drupalLogin($this->asAccount($this->drupalCreateUser([
       'create page content',
       'use text format rich',
+      'use text format basic',
       'use vale check',
     ])));
     $this->setUpVale();
@@ -177,16 +188,51 @@ class EditingFindingsTest extends ValeFunctionalJavascriptTestBase {
   }
 
   /**
-   * Runs a script against the field_rich editor.
+   * Tests the list under a CKEditor 5 field without the Vale findings button.
+   *
+   * That editor cannot mark the findings, so they are listed under it.
+   */
+  public function testEditorWithoutPlugin(): void {
+    $this->drupalGet('node/add/page');
+    // Drupal 10 types assertSession() as the plain WebAssert.
+    /** @var \Drupal\FunctionalJavascriptTests\WebDriverWebAssert $session */
+    $session = $this->assertSession();
+    $this->assertNotNull($session->waitForElement('css', '.form-item-field-basic-0-value .ck-editor__editable'));
+    $list = '.form-item-field-basic-0-value + .vale-findings';
+    $this->editor("editor.setData('<p>This is <strong>very</strong> good.</p>');", 'field_basic');
+
+    // The list reads the text in the editor, not the text area under it.
+    $row = $session->waitForElementVisible('css', $list . ' tr.vale-findings__row--error');
+    $this->assertNotNull($row, 'The finding is listed under the editor.');
+    $this->assertStringContainsString('Demo.Very', $row->getText());
+    $session->elementTextContains('css', $list . ' .vale-findings__summary', 'Vale: 1 finding');
+    $session->elementNotExists('css', '.form-item-field-basic-0-value .vale-mark');
+    // The text cannot be selected in the editor, so it is not a button.
+    $session->elementNotExists('css', $list . ' .vale-findings__select');
+    $session->elementTextContains('css', $list . ' .vale-findings__cell--text', 'very');
+
+    // Fixing the text in the editor updates the list.
+    $this->editor("editor.setData('<p>This is good.</p>');", 'field_basic');
+    $this->assertTrue($session->waitForElementRemoved('css', $list . ' .vale-findings__row'));
+    $this->assertTrue($this->getSession()->getPage()->waitFor(10, fn (): bool => str_contains($session->elementExists('css', $list)->getText(), 'Vale: no findings.')));
+
+    // The field with the button is still left to its editor.
+    $session->elementNotExists('css', '.form-item-field-rich-0-value + .vale-findings .vale-findings__row');
+  }
+
+  /**
+   * Runs a script against a field's editor.
    *
    * @param string $script
    *   The script, with the editor in "editor".
+   * @param string $field
+   *   The field's name.
    *
    * @return mixed
    *   What the script returns.
    */
-  protected function editor(string $script): mixed {
-    $find = "const editor = Drupal.CKEditor5Instances.get(document.querySelector('[name=\"field_rich[0][value]\"]').dataset.ckeditor5Id);";
+  protected function editor(string $script, string $field = 'field_rich'): mixed {
+    $find = "const editor = Drupal.CKEditor5Instances.get(document.querySelector('[name=\"{$field}[0][value]\"]').dataset.ckeditor5Id);";
     return $this->getSession()->evaluateScript("(() => { $find $script })()");
   }
 

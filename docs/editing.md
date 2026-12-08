@@ -21,8 +21,11 @@ while typing as it does on save. See
   first, that scrolls after about five rows. Select a finding's text to
   select it in the field. A text with no findings, a text being checked and
   a text that could not be checked each get one line and no section. This
-  also covers a formatted field whose text format has no editor. A field
-  with a text editor has no section, as its findings are in the text.
+  also covers a formatted field whose text format has no editor, or an
+  editor that cannot mark findings: CKEditor 5 without the **Vale
+  findings** button, or another editor. There, the finding's text is shown
+  but cannot be selected. A field in CKEditor 5 with the button has no
+  section, as its findings are in the text.
 
 The first findings come from the server, or from Vale's browser build,
 whichever answers first, so the author does not wait for the build to

@@ -139,3 +139,20 @@ test('formatOf() finds the format by the name of the value', () => {
   assert.equal(ValeText.formatOf(stored('body[0][value]', {}, '{}')), null);
   assert.equal(ValeText.formatOf(stored('body[0][value]', {}, 'no')), null);
 });
+
+test('htmlText() drops the tags in a match', () => {
+  // A match can start in the text and end inside an element.
+  assert.equal(ValeText.htmlText('very <strong>good').text, 'very good');
+  assert.equal(
+    ValeText.htmlText('<p>it is <em>very</em></p>').text,
+    'it is very',
+  );
+  // Markdown text with no tags is left as it is.
+  assert.equal(ValeText.htmlText('very good').text, 'very good');
+});
+
+test('htmlText() keeps the offset in the HTML of each character', () => {
+  const { text, at } = ValeText.htmlText('a <b>b</b>');
+  assert.equal(text, 'a b');
+  assert.deepEqual(at, [0, 1, 5]);
+});

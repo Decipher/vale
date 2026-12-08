@@ -5,8 +5,9 @@
  * These elements cannot mark text in place, so the findings go in a table
  * under the field, in a section that is closed until the author opens it,
  * or the text has an error. Selecting a finding selects its text in the
- * field. A value that a text editor holds is left to the editor's own
- * plugin, and has no list.
+ * field. A value in CKEditor 5 with the Vale findings plugin is left to the
+ * plugin, which marks the findings in the text, and has no list. A value in
+ * any other editor gets the list, as that editor cannot mark them.
  *
  * The markup is core's: a details element with the classes the admin theme
  * styles, and a table in it. So it looks as the rest of the form does.
@@ -84,7 +85,7 @@
   }
 
   /**
-   * Tells whether a text editor holds a value.
+   * Gives the text editor that holds a value.
    *
    * Another field on the form may share a text format that has an editor,
    * and a text field never gets one. So the field itself is asked: an editor
@@ -93,21 +94,58 @@
    * @param {HTMLElement} element
    *   The text area or text field.
    *
-   * @return {boolean}
-   *   TRUE when an editor is attached, or will be for the chosen format.
+   * @return {object|null}
+   *   The editor's settings for the chosen format, or NULL for none.
    */
-  function hasEditor(element) {
-    if (element.hasAttribute('data-ckeditor5-id')) {
-      return true;
-    }
+  function editorOf(element) {
     const format = ValeText.formatElement(element);
     const editors = drupalSettings.editor && drupalSettings.editor.formats;
-    return Boolean(
-      format &&
+    return (
+      (format &&
         element.id &&
         format.getAttribute('data-editor-for') === element.id &&
         editors &&
-        editors[format.value],
+        editors[format.value]) ||
+      null
+    );
+  }
+
+  /**
+   * Tells whether the editor of a value marks the findings itself.
+   *
+   * Only CKEditor 5 with the Vale findings plugin does.
+   *
+   * @param {HTMLElement} element
+   *   The text area or text field.
+   *
+   * @return {boolean}
+   *   TRUE when the chosen format's editor marks the findings.
+   */
+  function marksFindings(element) {
+    const editor = editorOf(element);
+    return Boolean(
+      editor &&
+        editor.editor === 'ckeditor5' &&
+        editor.editorSettings &&
+        Array.isArray(editor.editorSettings.plugins) &&
+        editor.editorSettings.plugins.includes('valeFindings.ValeFindings'),
+    );
+  }
+
+  /**
+   * Gives the CKEditor 5 instance attached to an element.
+   *
+   * @param {HTMLElement} element
+   *   The text area.
+   *
+   * @return {object|null}
+   *   The editor, or NULL when none is attached yet.
+   */
+  function ckeditorOf(element) {
+    const id = element.getAttribute('data-ckeditor5-id');
+    return (
+      (id && Drupal.CKEditor5Instances && Drupal.CKEditor5Instances.get(id)) ||
+      null
     );
   }
 
@@ -126,6 +164,8 @@
       this.value = JSON.parse(element.dataset.valeFindings);
       this.findings = [];
       this.text = element.value;
+      // The CKEditor 5 instance whose changes the list follows.
+      this.editor = null;
       this.checked = null;
       this.run = 0;
       // TRUE while the first check of the text has not answered.
@@ -205,9 +245,13 @@
         });
       }
       // A text editor marks the element it attaches to. The list goes when
-      // an editor attaches, and comes back when it is detached.
+      // an editor that marks findings attaches, and comes back when it is
+      // detached. Another editor's text is followed from then on.
       if (typeof MutationObserver === 'function') {
-        new MutationObserver(() => this.lint()).observe(element, {
+        new MutationObserver(() => {
+          this.watch();
+          this.lint();
+        }).observe(element, {
           attributes: true,
           attributeFilter: [
             'data-ckeditor5-id',
@@ -215,7 +259,65 @@
           ],
         });
       }
+      this.watch();
       this.lint();
+    }
+
+    /**
+     * Gives the text of the value.
+     *
+     * CKEditor 5 does not keep the text area up to date while the author
+     * types, so its text comes from the editor.
+     *
+     * @return {string}
+     *   The text.
+     */
+    textOf() {
+      const editor = ckeditorOf(this.element);
+      return editor ? editor.getData() : this.element.value;
+    }
+
+    /**
+     * Follows the text in a CKEditor 5 instance with no Vale plugin.
+     *
+     * The editor is made after it names the element, so this waits for it.
+     *
+     * @return {boolean}
+     *   TRUE when this starts following an editor.
+     */
+    watch() {
+      const id = this.element.getAttribute('data-ckeditor5-id');
+      if (!id) {
+        return false;
+      }
+      const editor = ckeditorOf(this.element);
+      if (!editor) {
+        // Stop waiting once the field leaves the page or the editor goes.
+        // The callers check the text now, so a later find checks it again.
+        window.setTimeout(() => {
+          if (
+            this.element.isConnected &&
+            this.element.getAttribute('data-ckeditor5-id') === id &&
+            this.watch()
+          ) {
+            this.lint();
+          }
+        }, 100);
+        return false;
+      }
+      if (editor === this.editor) {
+        return false;
+      }
+      this.editor = editor;
+      editor.model.document.on('change:data', () => {
+        // The editor was detached, or another one took its place.
+        if (ckeditorOf(this.element) !== editor) {
+          return;
+        }
+        this.move();
+        this.schedule();
+      });
+      return true;
     }
 
     /**
@@ -237,7 +339,7 @@
      * Keeps each finding at its text while the value changes.
      */
     move() {
-      const text = this.element.value;
+      const text = this.textOf();
       this.findings = ValeText.remap(this.findings, this.text, text);
       // The last check found this text clean. It says nothing of new text.
       if (text !== this.text) {
@@ -256,8 +358,8 @@
     async lint() {
       this.run += 1;
       const { run } = this;
-      const text = this.element.value;
-      if (hasEditor(this.element) || text.trim() === '') {
+      const text = this.textOf();
+      if (marksFindings(this.element) || text.trim() === '') {
         this.findings = [];
         this.checked = null;
         this.pending = false;
@@ -288,7 +390,7 @@
         result = { checked: false, alerts: [] };
       }
       // A later run, or more typing, makes this result stale.
-      if (run !== this.run || text !== this.element.value) {
+      if (run !== this.run || text !== this.textOf()) {
         return;
       }
       this.pending = false;
@@ -351,28 +453,38 @@
       );
       levelCell.append(label);
 
-      // The button shows the text. Its name also says what it does.
-      const button = make('button', 'vale-findings__select link');
-      button.type = 'button';
-      button.append(
-        make(
-          'span',
-          'visually-hidden',
-          `${Drupal.t('Select this text in the field:')} `,
-        ),
-        this.text.slice(finding.start, finding.end),
-      );
-      button.addEventListener('click', () => this.select(finding));
-      button.dataset.valeFinding = [
-        alert.rule,
-        finding.start,
-        finding.end,
-      ].join(':');
       const textCell = make(
         'td',
         'vale-findings__cell vale-findings__cell--text',
       );
-      textCell.append(button);
+      const found = this.text.slice(finding.start, finding.end);
+      if (editorOf(this.element)) {
+        // The text cannot be selected in an editor, so it is only shown. An
+        // editor holds HTML, and a match can take in a tag, so the author
+        // sees the text without its markup.
+        textCell.append(
+          make('span', 'vale-findings__found', ValeText.htmlText(found).text),
+        );
+      } else {
+        // The button shows the text. Its name also says what it does.
+        const button = make('button', 'vale-findings__select link');
+        button.type = 'button';
+        button.append(
+          make(
+            'span',
+            'visually-hidden',
+            `${Drupal.t('Select this text in the field:')} `,
+          ),
+          found,
+        );
+        button.addEventListener('click', () => this.select(finding));
+        button.dataset.valeFinding = [
+          alert.rule,
+          finding.start,
+          finding.end,
+        ].join(':');
+        textCell.append(button);
+      }
 
       const about = make('div', 'vale-findings__about');
       about.append(make('code', 'vale-findings__rule', alert.rule));
