@@ -33,6 +33,13 @@ and this project adheres to
   keeps the rest. It leaves alone the answer to a request that offers Vale's
   tools, such as the Vale assistant.
   Only `vale_ai` needs the AI module, 1.5 or later.
+- [#3645016](https://www.drupal.org/project/vale/issues/3645016): The summary
+  of a text field with a summary is checked, as a value of its own with the
+  field's settings. A save puts its errors on the summary and names them
+  `Body > Summary`. The content report's **Found in** reads
+  `> Body > Summary`, and the row's prop is `summary`, so the CSV export and
+  `dr vale:lint` say which part it is in. The table is unchanged. The form
+  lists the summary's findings under the summary while the author edits.
 
 ### Changed
 

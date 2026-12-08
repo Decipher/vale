@@ -171,7 +171,8 @@ that, with notes for Lagoon, Acquia, Pantheon, Platform.sh and Upsun.
 
 In **Manage fields**, edit a field and open **Prose checks**, then select
 **Check with Vale**. Any text or plain text field you add can be checked.
-Base fields such as the title cannot, and a body's summary is not checked.
+Base fields such as the title cannot. The summary of a text field with a
+summary, such as a body, is checked too, with the field's settings.
 Each field can also:
 
 - report only from a minimum level
@@ -268,6 +269,9 @@ Fill it with **Check content** on that page, which scans the bundles you pick
 in a batch, or with `dr vale:lint --save` from cron or CI. You can also
 check selected items with the **Check prose with Vale** bulk action on the
 content overview. Saving or deleting content keeps its rows current.
+
+A finding in a summary is named as being in it. A save names it
+`Body > Summary`, and in the report **Found in** reads `> Body > Summary`.
 
 ### JSON:API and the check endpoint
 

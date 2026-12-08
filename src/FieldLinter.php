@@ -123,6 +123,9 @@ class FieldLinter {
   /**
    * Lints every value of a field.
    *
+   * The summary of a text field with a summary is left out. lintValues()
+   * covers it.
+   *
    * @param \Drupal\Core\Field\FieldItemListInterface<\Drupal\Core\Field\FieldItemInterface> $items
    *   The field's values.
    *
@@ -131,6 +134,26 @@ class FieldLinter {
    *   holds more than one text per delta, as a component tree does.
    */
   public function lint(FieldItemListInterface $items): array {
+    $results = [];
+    foreach ($this->lintItems($items, ['value']) as $located) {
+      $results[$located->delta] = $located->result;
+    }
+    return $results;
+  }
+
+  /**
+   * Lints some properties of every item of a field.
+   *
+   * @param \Drupal\Core\Field\FieldItemListInterface<\Drupal\Core\Field\FieldItemInterface> $items
+   *   The field's values.
+   * @param list<string> $properties
+   *   The properties that hold text, such as "value" and "summary".
+   *
+   * @return list<\Drupal\vale\ValueResult>
+   *   The results, in the order of the items and then of the properties.
+   *   Empty when the field has not opted in, or is a component tree.
+   */
+  protected function lintItems(FieldItemListInterface $items, array $properties): array {
     $field = $items->getFieldDefinition();
     $settings = FieldSettings::forField($field);
     if (!$settings->enabled || $field->getType() === FieldSettings::COMPONENT_TREE) {
@@ -138,14 +161,19 @@ class FieldLinter {
     }
     $results = [];
     foreach ($items as $delta => $item) {
-      $value = $item->get('value')->getValue();
-      if (!is_string($value) || trim($value) === '') {
-        continue;
-      }
       $format = $item->getProperties()['format'] ?? NULL;
       $format = $format?->getValue();
-      // Each value is read in the language of its translation.
-      $results[$delta] = $this->lintWith($settings, $field, $value, is_string($format) ? $format : NULL, langcode: $items->getLangcode());
+      foreach ($properties as $property) {
+        $value = $item->get($property)->getValue();
+        if (!is_string($value) || trim($value) === '') {
+          continue;
+        }
+        // Each value is read in the language of its translation. A summary
+        // is in the format of its value, and is linted with the same
+        // settings.
+        $result = $this->lintWith($settings, $field, $value, is_string($format) ? $format : NULL, langcode: $items->getLangcode());
+        $results[] = new ValueResult($delta, $result, prop: $property === 'value' ? '' : $property);
+      }
     }
     return $results;
   }
@@ -153,8 +181,8 @@ class FieldLinter {
   /**
    * Lints every value of a field, with where each value is.
    *
-   * Unlike lint(), this covers a Canvas component tree, where one delta can
-   * hold several texts.
+   * Unlike lint(), this covers the summary of a text field with a summary,
+   * and a Canvas component tree, where one delta can hold several texts.
    *
    * @param \Drupal\Core\Field\FieldItemListInterface<\Drupal\Core\Field\FieldItemInterface> $items
    *   The field's values.
@@ -165,11 +193,8 @@ class FieldLinter {
   public function lintValues(FieldItemListInterface $items): array {
     $field = $items->getFieldDefinition();
     if ($field->getType() !== FieldSettings::COMPONENT_TREE) {
-      $results = [];
-      foreach ($this->lint($items) as $delta => $result) {
-        $results[] = new ValueResult($delta, $result);
-      }
-      return $results;
+      // The summary is shown in teasers and feeds, so it is checked too.
+      return $this->lintItems($items, $field->getType() === 'text_with_summary' ? ['value', ValueResult::SUMMARY] : ['value']);
     }
     $settings = FieldSettings::forField($field);
     if (!$settings->enabled || !$this->componentTreeProse) {
