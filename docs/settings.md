@@ -20,3 +20,22 @@ over the form, and the form says which ones are. The form shows
 | `workspace_mode` | `advise` | Before a workspace is published: `block` stops it on errors, `advise` lists the alerts, `off` skips the check. With `publish_only` on, `advise` stops on errors too, and on unchecked text while `fail_closed`, because the workspace's publish is the publishing save |
 | `timeout` | `10` | Seconds one Vale run may take |
 | `check_limit`, `check_window` | `120`, `60` | Check endpoint requests allowed per user, per this many seconds |
+
+## Fields
+
+The **Fields** tab, at `/admin/config/content/vale/fields`, turns the check
+on or off for many fields at once. It lists every text and plain text field
+on the site, with one group per entity type. Each group starts closed when
+there is more than one, and its title counts the fields that are checked.
+Rows are sorted by bundle.
+
+Check a field to check it with Vale, and clear it to stop. Saving sets
+**Check with Vale** on each field that changed. It is the same setting as on
+the field's edit form, so nothing new is stored. The field's other settings,
+such as its minimum level, rules and profile, are kept. The **Edit** link
+opens the field's edit form to change them.
+
+The tab needs the **Administer Vale** permission. A field also needs the
+permission to edit fields of its entity type, such as **Content: Administer
+fields**. Without it, the field is listed but cannot be changed. Canvas pages
+are not listed, as they have a tab of their own. See [Canvas pages](canvas.md).
