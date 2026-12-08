@@ -18,10 +18,16 @@
     "require": {
         "php": ">=8.3"
     },
+    "conflict": {
+        "drupal/tool": "<1.0.0-beta12"
+    },
     "suggest": {
         "ext-zip": "Needed to check text in the browser, which gets the styles as a zip."
     },
     "require-dev": {
-        "drupal/paragraphs": "^1.19"
+        "drupal/mcp_server": "^2.0@beta",
+        "drupal/mcp_server_tool_bridge": "^1.0@beta",
+        "drupal/paragraphs": "^1.19",
+        "drupal/tool": "^1.0@beta"
     }
 }

@@ -63,6 +63,25 @@ services:
       # The Canvas component tree reader is set by ValeServiceProvider.
       - null
   Drupal\vale\FieldLinter: '@vale.field_linter'
+  # The limits on checks run on request. The check endpoint and the
+  # vale_tools tools share them.
+  vale.check_limiter:
+    class: Drupal\vale\CheckLimiter
+    arguments:
+      - '@flood'
+      - '@config.factory'
+      - '@lock'
+      - '@vale.environment'
+  Drupal\vale\CheckLimiter: '@vale.check_limiter'
+  # Finds the field a check names and decides who may check text for it.
+  vale.field_check_access:
+    class: Drupal\vale\FieldCheckAccess
+    arguments:
+      - '@entity_type.manager'
+      - '@entity_type.bundle.info'
+      - '@entity_field.manager'
+      - '@vale.field_linter'
+  Drupal\vale\FieldCheckAccess: '@vale.field_check_access'
   # Findings that did not stop a save, kept for the rest of the request.
   vale.alert_collector:
     class: Drupal\vale\AlertCollector
