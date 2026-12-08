@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\vale\Kernel;
 
+use Drupal\Core\Database\Database;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\entity_test\Entity\EntityTest;
@@ -394,6 +395,35 @@ class ContentWalkerTest extends KernelTestBase {
     $this->assertCount(1, $findings);
     $this->assertSame('paragraph', $findings[0]->host['entity_type'] ?? NULL);
     $this->assertSame((string) $parent->id(), (string) ($findings[0]->host['id'] ?? ''));
+  }
+
+  /**
+   * Tests that a paragraph bundle loads its pages together, not one by one.
+   */
+  public function testBundleLoadsHostsTogether(): void {
+    foreach (['One', 'Two', 'Three'] as $title) {
+      $this->savePage([
+        'title' => $title,
+        'field_text' => 'Fine.',
+        'field_content' => [Paragraph::create(['type' => 'docs_text', 'field_text' => 'We delve.'])],
+      ]);
+    }
+    $walker = $this->container->get('vale.content_walker');
+
+    Database::startLog('hosts');
+    $findings = $walker->bundle('paragraph', 'docs_text');
+    // Loading page revisions reads their text field's revision table.
+    $loads = array_filter(
+      Database::getLog('hosts'),
+      static fn (array $entry): bool => str_contains((string) $entry['query'], 'node_revision__field_text'),
+    );
+
+    $this->assertSame([
+      'node One > paragraph.field_text:Demo.Delve',
+      'node Two > paragraph.field_text:Demo.Delve',
+      'node Three > paragraph.field_text:Demo.Delve',
+    ], $this->summarise($findings));
+    $this->assertCount(1, $loads);
   }
 
   /**

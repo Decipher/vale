@@ -39,6 +39,11 @@ and this project adheres to
 - [#3643006](https://www.drupal.org/project/vale/issues/3643006): The check
   endpoint's limits are in a new service, `vale.check_limiter`, and its field
   lookup and access check in `vale.field_check_access`, which the tools share.
+- `vale:lint` uses much less memory on a large site. With `--format=json` or
+  `--format=csv` it prints each chunk of content as soon as it is linted,
+  rather than holding the whole site's findings. A table still waits for every
+  row. Linting a paragraph bundle loads its pages together rather than one at
+  a time, so it runs faster.
 
 ## Unreleased
 

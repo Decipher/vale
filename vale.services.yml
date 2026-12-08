@@ -56,12 +56,11 @@ services:
     autowire: true
   Drupal\vale\Hook\ValeFieldUiHooks:
     autowire: true
+  # The Canvas component tree reader is autowired when ValeServiceProvider
+  # defines it.
   vale.field_linter:
     class: Drupal\vale\FieldLinter
-    arguments:
-      - '@vale.runner'
-      # The Canvas component tree reader is set by ValeServiceProvider.
-      - null
+    autowire: true
   Drupal\vale\FieldLinter: '@vale.field_linter'
   # The limits on checks run on request. The check endpoint and the
   # vale_tools tools share them.
@@ -133,9 +132,7 @@ services:
   Drupal\vale\ContentWalker: '@vale.content_walker'
   vale.installer:
     class: Drupal\vale\ValeInstaller
-    arguments:
-      - '@http_client'
-      - '@file_system'
+    autowire: true
   Drupal\vale\ValeInstaller: '@vale.installer'
   vale.workspace_publish_subscriber:
     class: Drupal\vale\EventSubscriber\WorkspacePublishSubscriber
