@@ -33,6 +33,12 @@ and this project adheres to
   keeps the rest. It leaves alone the answer to a request that offers Vale's
   tools, such as the Vale assistant.
   Only `vale_ai` needs the AI module, 1.5 or later.
+- The **Fields** tab of **Configuration > Content authoring > Vale** lists
+  every text and plain text field, grouped by entity type and bundle, with a
+  checkbox to check each with Vale. Saving sets the same **Check with Vale**
+  setting the field's edit form sets, and keeps the field's other settings.
+  It needs **Administer Vale**, and a field the user may not edit is shown
+  but cannot be changed.
 
 ### Changed
 

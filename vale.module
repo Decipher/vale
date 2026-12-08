@@ -22,6 +22,7 @@ use Drupal\vale\Hook\ValeEntityHooks;
 use Drupal\vale\Hook\ValeFieldUiHooks;
 use Drupal\vale\Hook\ValeFormHooks;
 use Drupal\vale\Hook\ValeHelpHooks;
+use Drupal\vale\Hook\ValeMenuHooks;
 use Drupal\vale\Hook\ValeReportHooks;
 use Drupal\vale\Hook\ValeViewsHooks;
 use Drupal\vale\Hook\ValeWidgetHooks;
@@ -228,4 +229,16 @@ function vale_base_field_override_delete(FieldConfigInterface $field): void {
 #[LegacyHook]
 function vale_views_data(): array {
   return \Drupal::service(ValeViewsHooks::class)->viewsData();
+}
+
+/**
+ * Implements hook_local_tasks_alter().
+ *
+ * Drupal 11.1 and later never call it, and coverage is measured there.
+ *
+ * @codeCoverageIgnore
+ */
+#[LegacyHook]
+function vale_local_tasks_alter(array &$local_tasks): void {
+  \Drupal::service(ValeMenuHooks::class)->localTasksAlter($local_tasks);
 }
