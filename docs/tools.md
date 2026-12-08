@@ -30,6 +30,10 @@ composer require drupal/ai
 drush en tool_ai_connector
 ```
 
+The connector does not load on Drupal 12. Its `ToolPluginBase::execute()`
+lacks the argument Drupal 12 adds to that method. The AI module gets no
+tools from it there.
+
 To give them to MCP clients:
 
 ```sh
@@ -72,7 +76,8 @@ check endpoint gives, without the sentence around it.
 
 `vale_lint_text` checks the text with the site's `.vale.ini` as it is. It
 reads a text as English unless `langcode` names another of the site's
-languages.
+languages. Another language needs Vale 3.27.0 or later. An older Vale checks
+every text as English. See [Languages](languages.md).
 
 `vale_lint_field` checks the text the way a save of that field would. The
 field's minimum level, disabled rules and level overrides apply, and so does
@@ -83,7 +88,9 @@ text that goes into an entity that exists, as `/vale/check` does.
 
 `vale_list_rules` gives each rule's level as its rule file sets it, as
 `dr vale:rules` does. A field's level overrides and the levels a `.vale.ini`
-section sets are not shown.
+section sets are not shown. The list is every rule file in the styles
+directories, so it can hold a rule from a style that `.vale.ini` does not turn
+on. It is not the list of rules that run on a field.
 
 ## Limits
 
@@ -100,7 +107,10 @@ No tool stores what it finds. The content report lists saved content only.
 A call fails, rather than returning alerts, when:
 
 - the account may not run the tool. This is an access failure, and trying
-  again with other input does not help.
+  again with other input does not help. The one case that does is
+  `vale_lint_field` without `id`, which asks for create access to the bundle.
+  An account that may only edit an entity that exists passes with that
+  entity's `id`.
 - an input is wrong, such as a markup other than `html`, `md` or `txt`, a
   language the site does not have, or a field Vale does not check. The
   message names the input.
@@ -116,6 +126,8 @@ and call the Vale tools:
 You write and edit articles for this site. Before you save any text into a
 field, call vale_lint_field with the entity type, bundle, field name, text
 and text format, and the entity's ID when you edit an article that exists.
+When the text is not English, also pass its langcode, such as "fr" for a
+French translation.
 Fix every alert with the level "error", because the site refuses to save
 text with one. Fix warnings when the fix keeps the meaning. Call the tool
 again on the fixed text, and save only when no error is left. If you are not
@@ -129,7 +141,8 @@ The tools were tested with these versions. The Tool API is in beta, its
 later versions can change how the tools are offered.
 
 - Tool API 1.0.0-beta12
-- AI 1.5.3, with the Tool API's `tool_ai_connector`
+- AI 1.5.3, with the Tool API's `tool_ai_connector`, on Drupal 10 and 11.
+  The connector does not load on Drupal 12
 - MCP Server 2.0.0-beta7, with MCP Server Tool Bridge 1.0.0-beta5 and the
   `mcp/sdk` library 0.9.0
 
