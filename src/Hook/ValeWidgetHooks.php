@@ -22,7 +22,8 @@ use Drupal\vale\ValeBrowser;
  * Each widget of a checked field gets a "Show findings while editing"
  * setting on the form display. When it is on, the widget's value element
  * tells the browser what it holds, and the vale/findings library lists the
- * findings under it. A text editor's own plugin marks them instead.
+ * findings under it. CKEditor 5 with the Vale findings plugin marks them
+ * in the text instead.
  */
 class ValeWidgetHooks {
 

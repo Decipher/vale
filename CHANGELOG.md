@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- [#3645012](https://www.drupal.org/project/vale/issues/3645012): A field whose
+  editor cannot mark findings lists them under the field while the author
+  types. This covers CKEditor 5 without the **Vale findings** button, such as
+  Basic HTML, and other editors. Only CKEditor 5 with the button is left to
+  mark them in the text.
+
 ## 1.1.0 (2026-12-01)
 
 ### Added

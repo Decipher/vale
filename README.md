@@ -270,10 +270,11 @@ give, without saving it. See
 
 Authors see findings while they type, in each field Vale checks. In
 CKEditor 5, add the **Vale findings** button to the toolbar, and each
-finding is underlined in the text. Under text areas and text fields, a
-section lists the findings. The author needs the **Use the Vale check
-endpoint** permission. The marks are advice: the save still checks every
-value on the server. See [Findings while editing](docs/editing.md).
+finding is underlined in the text. Under text areas, text fields and
+editors without the button, a section lists the findings. The author needs
+the **Use the Vale check endpoint** permission. The marks are advice: the
+save still checks every value on the server. See
+[Findings while editing](docs/editing.md).
 
 ![A text area with its three findings listed in a table under it](docs/screenshots/field-findings.png)
 
