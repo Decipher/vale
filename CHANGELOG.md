@@ -43,6 +43,11 @@ and this project adheres to
   and later, the text editor plugin takes CKEditor 5's classes from
   `window.CKEDITOR`, not from `CKEditor5.dll()`, which Drupal 12 deprecates and
   Drupal 13 removes.
+- `vale:lint` uses much less memory on a large site. With `--format=json` or
+  `--format=csv` it prints each chunk of content as soon as it is linted,
+  rather than holding the whole site's findings. A table still waits for every
+  row. Linting a paragraph bundle loads its pages together rather than one at
+  a time, so it runs faster.
 
 ## 1.1.1 (2026-12-13)
 

@@ -138,15 +138,22 @@ class ContentWalker {
       $this->resetCaches($entity_type_id);
       $after = end($keys);
     }
-    $findings = [];
+    // Hosts of one type are loaded a chunk at a time, not one by one.
+    $ids = [];
     foreach ($roots as [$type, $id]) {
-      $host = $this->latest($type, $id);
-      foreach ($host ? $this->entity($host) : [] as $finding) {
-        if ($finding->entityType === $entity_type_id && $finding->bundle === $bundle) {
-          $findings[] = $finding;
+      $ids[$type][] = $id;
+    }
+    $findings = [];
+    foreach ($ids as $type => $type_ids) {
+      $host_type = $this->entityTypeManager->getDefinition($type);
+      foreach (array_chunk($type_ids, self::CHUNK) as $chunk) {
+        $keys = array_keys($this->latestKeys($host_type, NULL, $chunk, NULL, NULL));
+        foreach ($this->lintIds($host_type, $keys, $host_type->isRevisionable()) as $finding) {
+          if ($finding->entityType === $entity_type_id && $finding->bundle === $bundle) {
+            $findings[] = $finding;
+          }
         }
       }
-      $this->resetCaches($type);
     }
     return $findings;
   }
@@ -258,10 +265,7 @@ class ContentWalker {
    */
   public function lintKeys(string $entity_type_id, array $keys): array {
     $entity_type = $this->entityTypeManager->getDefinition($entity_type_id);
-    // lintIds() reads revision ids from the keys, and entity ids from the
-    // values.
-    $by_revision = $entity_type->isRevisionable();
-    return $this->lintIds($entity_type, $by_revision ? array_flip($keys) : $keys, $by_revision);
+    return $this->lintIds($entity_type, $keys, $entity_type->isRevisionable());
   }
 
   /**
@@ -454,19 +458,18 @@ class ContentWalker {
    *
    * @param \Drupal\Core\Entity\EntityTypeInterface $entity_type
    *   The entity type.
-   * @param array<int|string, int|string> $ids
-   *   Entity ids. When $by_revision is TRUE, they are keyed by revision id,
-   *   so a forward draft is linted rather than the default revision.
+   * @param list<int|string> $keys
+   *   Revision ids when $by_revision is TRUE, so a forward draft is linted
+   *   rather than the default revision. Entity ids otherwise.
    * @param bool $by_revision
-   *   Whether to load the revisions named by the keys.
+   *   Whether the keys are revision ids.
    *
    * @return \Drupal\vale\Finding[]
    *   The findings.
    */
-  protected function lintIds(EntityTypeInterface $entity_type, array $ids, bool $by_revision): array {
+  protected function lintIds(EntityTypeInterface $entity_type, array $keys, bool $by_revision): array {
     $storage = $this->entityTypeManager->getStorage($entity_type->id());
     $by_revision = $by_revision && $storage instanceof RevisionableStorageInterface;
-    $keys = $by_revision ? array_keys($ids) : array_values($ids);
     $findings = [];
     foreach (array_chunk($keys, self::CHUNK) as $chunk) {
       $entities = $by_revision ? $storage->loadMultipleRevisions($chunk) : $storage->loadMultiple($chunk);
