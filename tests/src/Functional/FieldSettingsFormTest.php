@@ -135,7 +135,7 @@ class FieldSettingsFormTest extends BrowserTestBase {
       ->setThirdPartySetting('vale', 'disabled_rules', ['Demo.Very'])
       ->setThirdPartySetting('vale', 'level_overrides', [['rule' => 'Demo.Delve', 'level' => 'error']])
       ->save();
-    $this->setValeSetting('vale_binary', NULL);
+    $this->setValeSetting('vale_binary', FALSE);
 
     $this->drupalGet('admin/structure/types/manage/page/fields/node.page.field_text');
     $this->assertSession()->pageTextContains('No rules are loaded, so the rule settings are kept as they are.');

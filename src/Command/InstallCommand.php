@@ -30,9 +30,12 @@ final class InstallCommand extends Command {
    *
    * @param \Drupal\vale\ValeInstaller $valeInstaller
    *   The Vale installer.
+   * @param \Drupal\vale\ValeEnvironment $valeEnvironment
+   *   The Vale environment.
    */
   public function __construct(
     private readonly ValeInstaller $valeInstaller,
+    private readonly ValeEnvironment $valeEnvironment,
   ) {
     parent::__construct();
   }
@@ -60,12 +63,14 @@ final class InstallCommand extends Command {
     $directory = $input->getOption('dir');
     $version = $input->getOption('vale-version');
     $sha256 = $input->getOption('sha256');
+    // The site looks for the binary there when no setting names it.
+    $default = $this->valeEnvironment->besideWebRoot(ValeEnvironment::BINARY_PATH);
     try {
       // The browser build is installed at the binary's version, so the
       // latest release is found once, for both.
       $version = is_string($version) ? $version : $this->valeInstaller->latestVersion();
       $binary = $this->valeInstaller->install(
-        is_string($directory) ? $directory : dirname(DRUPAL_ROOT) . '/bin',
+        is_string($directory) ? $directory : dirname($default),
         $version,
         is_string($sha256) ? $sha256 : NULL,
       );
@@ -76,9 +81,13 @@ final class InstallCommand extends Command {
     }
     $io = new SymfonyStyle($input, $output);
     $io->success(sprintf('Installed Vale at %s.', $binary));
-    $io->writeln('Add this to settings.php, with the path to your .vale.ini:');
-    $io->writeln(OutputFormatter::escape(sprintf("  \$settings['vale_binary'] = %s;", $this->setting($binary, dirname(DRUPAL_ROOT)))));
-    $io->writeln("  \$settings['vale_config'] = \$app_root . '/../.vale.ini';");
+    if ($binary !== $default) {
+      $io->writeln('Add this to settings.php:');
+      $io->writeln(OutputFormatter::escape(sprintf("  \$settings['vale_binary'] = %s;", $this->setting($binary, dirname(DRUPAL_ROOT)))));
+    }
+    if ($this->valeEnvironment->configPath() === NULL) {
+      $io->writeln(OutputFormatter::escape(sprintf("Add a .vale.ini at %s, or set \$settings['vale_config'] in settings.php.", $this->valeEnvironment->besideWebRoot(ValeEnvironment::CONFIG_PATH))));
+    }
     if ($input->getOption('no-wasm')) {
       return self::SUCCESS;
     }

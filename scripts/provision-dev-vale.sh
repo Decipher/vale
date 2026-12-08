@@ -3,9 +3,9 @@
 # Post-provision hook: install Vale on the development site.
 #
 # Runs the README's install steps: downloads the Vale binary with
-# drush vale:install, writes the .vale.ini beside the web root, syncs the
-# styles it asks for, and points settings.php at both, so the stack lints
-# as soon as it is up. No-ops when DEV_VALE is 0/false/no/off, and degrades
+# drush vale:install, writes the .vale.ini beside the web root and syncs the
+# styles it asks for. The site finds both there with no setting, so the
+# stack lints as soon as it is up. No-ops when DEV_VALE is 0/false/no/off, and degrades
 # to a notice when the binary cannot be downloaded, such as in an offline
 # build, so provisioning never fails on the network. When only the styles
 # cannot be downloaded, the site still checks with Vale's built-in style.
@@ -72,27 +72,6 @@ EOF
       echo "[dev-vale] The styles could not be synced; $ini may ask for styles that are missing."
     fi
   fi
-fi
-
-# Point the site at both. settings.php is read-only on a provisioned site,
-# so it is made writable, and read-only again after. Either setting may
-# already be there; each is only appended when missing.
-if ! grep -q "vale_binary" "$settings" || ! grep -q "vale_config" "$settings"; then
-  echo "[dev-vale] Wiring \$settings in settings.php"
-  readonly=0
-  [ -w "$settings" ] || { readonly=1; chmod u+w "$settings"; }
-  if ! grep -q "vale_binary" "$settings"; then
-    cat >> "$settings" <<'EOF'
-
-$settings['vale_binary'] = $app_root . '/../bin/vale';
-EOF
-  fi
-  if ! grep -q "vale_config" "$settings"; then
-    cat >> "$settings" <<'EOF'
-$settings['vale_config'] = $app_root . '/../.vale.ini';
-EOF
-  fi
-  [ "$readonly" = 0 ] || chmod a-w "$settings"
 fi
 
 make drush CMD='cr' >/dev/null

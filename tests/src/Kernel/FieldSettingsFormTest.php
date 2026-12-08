@@ -111,7 +111,7 @@ class FieldSettingsFormTest extends KernelTestBase {
     $this->assertStringContainsString('Demo.Gone', (string) $element['rules']['stale']['#markup']);
 
     // Vale unavailable: no table, and a note.
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $this->container->get('cache.vale')->deleteAll();
     $element = $this->element();
     $this->assertArrayHasKey('unavailable', $element);
@@ -175,7 +175,7 @@ class FieldSettingsFormTest extends KernelTestBase {
    * Tests that the stored choices are kept while Vale is unavailable.
    */
   public function testValidateWithoutRules(): void {
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $this->container->get('cache.vale')->deleteAll();
     [$value] = $this->submit(['enabled' => 1, 'min_level' => 'error']);
     $this->assertSame(['Demo.Very', 'Demo.Gone'], $value['disabled_rules']);

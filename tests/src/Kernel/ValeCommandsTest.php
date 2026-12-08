@@ -192,7 +192,7 @@ class ValeCommandsTest extends KernelTestBase {
     $this->assertSame(1, $this->runCommand(LintCommand::class, ['scope' => 'node:refs'])->getStatusCode());
     $this->assertSame(1, $this->runCommand(LintCommand::class, ['scope' => 'node:page', '--workspace' => 'stage'])->getStatusCode());
     $this->assertSame(1, $this->runCommand(LintCommand::class, ['--workspace' => 'stage'])->getStatusCode());
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $tester = $this->runCommand(LintCommand::class);
     $this->assertSame(1, $tester->getStatusCode());
     $this->assertStringContainsString('Vale could not be run.', $tester->getErrorOutput());
@@ -296,7 +296,7 @@ class ValeCommandsTest extends KernelTestBase {
     $this->assertStringContainsString('Demo.Really', $display);
     $this->assertStringNotContainsString('Description', $display);
 
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $tester = $this->runCommand(StatusCommand::class, ['--format' => 'json']);
     $this->assertSame(1, $tester->getStatusCode());
     $this->assertSame('No', $this->json($tester)['available']);
@@ -352,7 +352,7 @@ class ValeCommandsTest extends KernelTestBase {
       unset($_ENV['FAKE_SYNC_KILLED']);
     }
 
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $tester = $this->runCommand(SyncCommand::class);
     $this->assertSame(1, $tester->getStatusCode());
     $this->assertStringContainsString('Vale could not be run.', $tester->getErrorOutput());
@@ -512,6 +512,40 @@ class ValeCommandsTest extends KernelTestBase {
       $this->container->get('file_system')->deleteRecursive(dirname(DRUPAL_ROOT) . '/' . $directory);
       $this->container->get('file_system')->deleteRecursive(DRUPAL_ROOT . '/' . $directory);
     }
+  }
+
+  /**
+   * Tests installing the binary where the site looks without a setting.
+   */
+  public function testInstallBesideWebRoot(): void {
+    // The site is built in a directory of its own, with its web root in web.
+    $site = $this->valeDirectory . '/site';
+    $this->container->set('vale.environment', new ValeEnvironment(
+      $this->container->get('cache.vale'),
+      $this->container->get('config.factory'),
+      $this->container->get('datetime.time'),
+      $this->container->get('file_url_generator'),
+      $site . '/web',
+      $this->container->get('file_system'),
+      $this->container->get('language_manager'),
+    ));
+    $archive = $this->tarball(['vale' => "#!/bin/sh\necho 'vale version 9.9.9'\n"]);
+    $options = ['--vale-version' => '9.9.9', '--sha256' => hash('sha256', $archive), '--no-wasm' => TRUE];
+
+    // The site finds the binary there with no setting. It has a .vale.ini,
+    // so nothing is said about that either.
+    $tester = $this->runInstall($options, new Response(200, [], $archive));
+    $this->assertSame(0, $tester->getStatusCode());
+    $this->assertTrue(is_executable($site . '/bin/vale'));
+    $this->assertStringContainsString('Installed Vale at ' . $site . '/bin/vale.', $tester->getDisplay());
+    $this->assertStringNotContainsString('settings.php', $tester->getDisplay());
+
+    // A site without a .vale.ini is told where to put one.
+    $this->setSetting('vale_config', NULL);
+    $tester = $this->runInstall($options, new Response(200, [], $archive));
+    $this->assertSame(0, $tester->getStatusCode());
+    $this->assertStringContainsString('Add a .vale.ini at ' . $site . '/.vale.ini', $tester->getDisplay());
+    $this->assertStringNotContainsString('vale_binary', $tester->getDisplay());
   }
 
   /**

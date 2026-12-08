@@ -273,7 +273,7 @@ class JsonApiValidationTest extends BrowserTestBase {
    * Tests a write while Vale cannot be run.
    */
   public function testUnavailable(): void {
-    $this->setValeSetting('vale_binary', NULL);
+    $this->setValeSetting('vale_binary', FALSE);
     $page = $this->savedPage();
     [$status, $document] = $this->patch($page, ['field_text' => ['value' => 'This is very good.', 'format' => 'plain_text']]);
     $this->assertSame(200, $status);

@@ -138,7 +138,7 @@ class LintTextToolTest extends KernelTestBase {
    */
   public function testUnchecked(): void {
     $account = $this->asAccount($this->createUser(['use vale check']));
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $result = $this->runner()->run('vale_lint_text', ['text' => 'Very.'], account: $account)->getResult();
     $this->assertFalse($result->isSuccess());
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
