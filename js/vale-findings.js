@@ -459,8 +459,12 @@
       );
       const found = this.text.slice(finding.start, finding.end);
       if (editorOf(this.element)) {
-        // The text cannot be selected in an editor, so it is only shown.
-        textCell.append(make('span', 'vale-findings__found', found));
+        // The text cannot be selected in an editor, so it is only shown. An
+        // editor holds HTML, and a match can take in a tag, so the author
+        // sees the text without its markup.
+        textCell.append(
+          make('span', 'vale-findings__found', ValeText.htmlText(found).text),
+        );
       } else {
         // The button shows the text. Its name also says what it does.
         const button = make('button', 'vale-findings__select link');
