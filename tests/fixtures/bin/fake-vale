@@ -51,7 +51,35 @@ $config = is_string($options['config'] ?? NULL) ? $options['config'] : '.vale.in
 $styles = dirname($config) . '/styles';
 
 if ($command === 'ls-config') {
-  print json_encode(['Paths' => [$styles]]);
+  // Like Vale, it reports the styles each section is based on, the rules a
+  // section sets by name, and the vocabularies.
+  $listing = ['Paths' => [$styles], 'GBaseStyles' => [], 'SBaseStyles' => [], 'GChecks' => [], 'SChecks' => [], 'Vocab' => []];
+  $section = NULL;
+  foreach (is_file($config) ? file($config, FILE_IGNORE_NEW_LINES) : [] as $line) {
+    if (preg_match('/^\[(.+)\]$/', trim($line), $matches)) {
+      $section = $matches[1];
+    }
+    elseif (preg_match('/^\s*([\w.]+)\s*=\s*(.*?)\s*$/', $line, $matches)) {
+      [, $key, $value] = $matches;
+      $list = array_values(array_filter(array_map('trim', explode(',', $value)), 'strlen'));
+      if ($key === 'Vocab') {
+        $listing['Vocab'] = $list;
+      }
+      elseif ($key === 'BasedOnStyles' && $section === '*') {
+        $listing['GBaseStyles'] = $list;
+      }
+      elseif ($key === 'BasedOnStyles' && $section !== NULL) {
+        $listing['SBaseStyles'][$section] = $list;
+      }
+      elseif (str_contains($key, '.') && $section === '*') {
+        $listing['GChecks'][$key] = $value !== 'NO';
+      }
+      elseif (str_contains($key, '.') && $section !== NULL) {
+        $listing['SChecks'][$section][$key] = $value !== 'NO';
+      }
+    }
+  }
+  print json_encode($listing);
   exit(0);
 }
 

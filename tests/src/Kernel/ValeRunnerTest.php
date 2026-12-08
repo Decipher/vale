@@ -329,6 +329,32 @@ class ValeRunnerTest extends KernelTestBase {
   }
 
   /**
+   * Tests that Vale's built-in rules are listed when the site turns them on.
+   */
+  public function testBuiltInRules(): void {
+    $ini = $this->valeDirectory . '/.vale.ini';
+    // The Demo fixture is not based on the Vale style.
+    $this->assertArrayNotHasKey('Vale.Spelling', $this->freshEnvironment()->rules());
+
+    // Without a vocabulary, Vale.Terms and Vale.Avoid have nothing to check.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Vale, Demo\n");
+    $rules = $this->freshEnvironment()->rules();
+    $this->assertSame(['Demo.Delve', 'Demo.Really', 'Demo.Very', 'Vale.Repetition', 'Vale.Spelling'], array_keys($rules));
+    $this->assertSame(Alert::ERROR, $rules['Vale.Spelling']['level']);
+    $this->assertSame("Did you really mean '%s'?", $rules['Vale.Spelling']['message']);
+    $this->assertNotSame('', $rules['Vale.Spelling']['description']);
+    $this->assertStringStartsWith('https://', $rules['Vale.Spelling']['link']);
+
+    // A section that is based on the style counts, and so does a vocabulary.
+    file_put_contents($ini, "StylesPath = styles\nVocab = House\n\n[*]\nBasedOnStyles = Demo\n\n[*.md]\nBasedOnStyles = Vale\n");
+    $this->assertSame(['Vale.Avoid', 'Vale.Repetition', 'Vale.Spelling', 'Vale.Terms'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // A rule turned on by name is listed without the style.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale.Repetition = YES\nVale.Spelling = NO\n");
+    $this->assertSame(['Vale.Repetition'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+  }
+
+  /**
    * Tests that Vale is not run while it is not set up.
    */
   public function testProcessUnavailable(): void {

@@ -119,6 +119,34 @@ class FieldSettingsFormTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a field can turn off a built-in Vale rule and keep it.
+   */
+  public function testBuiltInRules(): void {
+    file_put_contents($this->valeDirectory . '/.vale.ini', "StylesPath = styles\n\n[*]\nBasedOnStyles = Vale, Demo\n");
+    $this->container->get('cache.vale')->deleteAll();
+    $this->field->setThirdPartySetting('vale', 'disabled_rules', ['Vale.Spelling'])
+      ->setThirdPartySetting('vale', 'level_overrides', [])
+      ->save();
+
+    $element = $this->element();
+    $table = $element['rules']['Vale']['table'];
+    $this->assertSame('off', $table['Spelling']['level']['#default_value']);
+    $this->assertSame('', $table['Repetition']['level']['#default_value']);
+    $this->assertArrayNotHasKey('stale', $element['rules']);
+
+    // Saving the form keeps the built-in rule the field turned off.
+    [$value, $errors] = $this->submit([
+      'enabled' => 1,
+      'min_level' => 'suggestion',
+      'profile' => '',
+      'rules' => ['Vale' => ['table' => ['Spelling' => ['level' => 'off'], 'Repetition' => ['level' => 'warning']]]],
+    ], $element);
+    $this->assertSame([], $errors);
+    $this->assertSame(['Vale.Spelling'], $value['disabled_rules']);
+    $this->assertSame([['rule' => 'Vale.Repetition', 'level' => 'warning']], $value['level_overrides']);
+  }
+
+  /**
    * Tests turning the submitted choices into stored settings.
    */
   public function testValidate(): void {

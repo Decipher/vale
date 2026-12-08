@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- [#3645078](https://www.drupal.org/project/vale/issues/3645078): Vale's
+  built-in rules, such as `Vale.Spelling` and `Vale.Repetition`, were left out
+  of the rule list. A field couldn't turn one off or change its level, and
+  `vale:rules` didn't show them. They are now listed when `.vale.ini` turns
+  them on.
+
 ## 1.0.3 (2026-12-13)
 
 ### Security
