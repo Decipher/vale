@@ -187,11 +187,16 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
    */
   protected function checkComponent(FieldableEntityInterface $component, ValeTreeConstraint $constraint, FindingList $errors): void {
     foreach ($component->getFieldDefinitions() as $name => $definition) {
-      foreach ($this->fieldLinter->lint($component->get($name)) as $delta => $result) {
+      foreach ($this->fieldLinter->lintValues($component->get($name)) as $located) {
         $this->alertCollector->markLinted();
+        $result = $located->result;
+        // A summary is named as being in the summary.
+        $place = $located->place();
+        $field_label = (string) $definition->getLabel();
+        $named = $place === '' ? $field_label : $field_label . ' > ' . $place;
         if (!$result->isChecked()) {
           if ($this->configFactory->get('vale.settings')->get('fail_closed')) {
-            $errors->add($constraint->uncheckedMessage, $this->findingMessage->component($component) + $this->findingMessage->unchecked((string) $definition->getLabel(), $result->reason));
+            $errors->add($constraint->uncheckedMessage, $this->findingMessage->component($component) + $this->findingMessage->unchecked($named, $result->reason));
           }
           else {
             $this->alertCollector->addUnchecked($result->reason);
@@ -200,13 +205,13 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
         }
         foreach ($result->alerts as $alert) {
           if ($alert->level !== Alert::ERROR) {
-            $this->alertCollector->add($component, $name, $delta, $alert);
+            $this->alertCollector->add($component, $name, $located->delta, $alert, $place);
             continue;
           }
           // Validating the component by itself, as the Paragraphs widget
           // does, listed this error as a warning. Here it refuses the save.
-          $this->alertCollector->remove($component, $name, $delta, $alert);
-          $errors->add($constraint->message, $this->findingMessage->component($component) + $this->findingMessage->alert((string) $definition->getLabel(), $alert));
+          $this->alertCollector->remove($component, $name, $located->delta, $alert, $place);
+          $errors->add($constraint->message, $this->findingMessage->component($component) + $this->findingMessage->alert($named, $alert));
         }
       }
     }

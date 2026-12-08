@@ -128,7 +128,8 @@ class ValeWidgetHooks {
    *
    * The value element gets a data-vale-findings attribute that says which
    * field, entity and language it holds, so the browser lints it as the save
-   * would. The summary of a text_with_summary field is left out.
+   * would. The summary of a text_with_summary field gets one too, as the
+   * save checks it with the same settings.
    *
    * @param array<string, mixed> $element
    *   The widget's element for one value.
@@ -194,6 +195,13 @@ class ValeWidgetHooks {
     }
     else {
       return;
+    }
+    // A summary that is shown is a text area of its own. It is saved in the
+    // format of its value.
+    if (($element['summary']['#type'] ?? NULL) === 'textarea' && is_array($element['summary'])) {
+      $summary = $element['summary'];
+      $summary['#attributes'] = $this->withAttribute($summary['#attributes'] ?? [], $attribute);
+      $element['summary'] = $summary;
     }
     $attachments = $this->browser->attachments($field);
     $attachments['library'][] = 'vale/findings';

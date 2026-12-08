@@ -284,9 +284,17 @@ class EditingFindingsTest extends KernelTestBase {
       $this->assertContains('vale/browser', $libraries, $name);
       $this->assertArrayHasKey('node.page.' . $name, $widget['#attached']['drupalSettings']['vale']['fields'], $name);
     }
-    // The summary waits for #17.
     if (isset($form['field_body'])) {
+      // A summary the field does not show is not a text area, so it is left
+      // alone.
       $this->assertNull($this->findingsData($form['field_body']['widget'][0]['summary']));
+      // A summary that is shown is checked as its value is.
+      $field = FieldConfig::load('node.page.field_body');
+      $this->assertInstanceOf(FieldConfig::class, $field);
+      $field->setSetting('display_summary', TRUE)->save();
+      $body = $this->nodeForm($node)['field_body']['widget'][0];
+      $this->assertNotNull($this->findingsData($body['summary']));
+      $this->assertSame($this->findingsData($body['value']), $this->findingsData($body['summary']));
     }
 
     // An entity that exists is checked as itself.

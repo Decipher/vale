@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Drupal\Tests\vale\Kernel;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\paragraphs\Entity\Paragraph;
@@ -141,6 +143,39 @@ class WorkspaceGateTest extends KernelTestBase {
     // The message is markup, escaped once.
     $this->assertSame('Content "Staged", Text: Demo.Very: Avoid &#039;very&#039;. (line 1: "very")', $messages['error'][0]);
     $this->assertStringStartsWith('Stage: 1 prose error,', $messages['error'][1]);
+  }
+
+  /**
+   * Tests that an error in a summary is named as being in the summary.
+   */
+  public function testBlockSummary(): void {
+    // Drupal 11.5 moves the text with summary field type to its own module,
+    // and Drupal 12 has none.
+    if ($this->container->get('extension.list.module')->exists('text_with_summary')) {
+      $this->enableModules(['text_with_summary']);
+    }
+    if (!$this->container->get('plugin.manager.field.field_type')->hasDefinition('text_with_summary')) {
+      $this->markTestSkipped('This version of Drupal has no text with summary field type.');
+    }
+    // The node module of an older core installs this storage itself.
+    if (!FieldStorageConfig::loadByName('node', 'body')) {
+      FieldStorageConfig::create(['field_name' => 'body', 'entity_type' => 'node', 'type' => 'text_with_summary'])->save();
+    }
+    FieldConfig::create(['field_name' => 'body', 'entity_type' => 'node', 'bundle' => 'page', 'label' => 'Body'])
+      ->setThirdPartySetting('vale', 'enabled', TRUE)
+      ->save();
+    $this->setMode('block');
+    $this->switchToWorkspace('stage');
+    Node::create([
+      'type' => 'page',
+      'title' => 'Staged',
+      'body' => ['value' => 'Fine.', 'summary' => 'This is very good.', 'format' => 'plain_text'],
+    ])->save();
+    $this->switchToLive();
+
+    $this->assertSame('Stage: 1 prose error, 0 warnings or suggestions, 0 values not checked.', $this->publish());
+    // The page is named by its own label, and the field by its part.
+    $this->assertSame('Content "Staged", Body &gt; Summary: Demo.Very: Avoid &#039;very&#039;. (line 1: "very")', $this->messages()['error'][0]);
   }
 
   /**
