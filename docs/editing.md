@@ -42,6 +42,42 @@ The marks are advice. The save still checks every value on the server. When
 Vale cannot run there, the save goes through with a notice, unless
 `fail_closed` is on. See [site settings](settings.md).
 
+## AI rewrites
+
+With the Vale AI submodule, `vale_ai`, each finding has a **Suggest a
+rewrite** button: in its card in CKEditor 5, and in its row under a text
+area or text field. The button sends the sentence the finding is in to the
+site's default chat model, with the alerts Vale finds in that sentence. The
+author sees the rewrite, and selects **Use it** or **Dismiss**. Nothing is
+sent before the author selects the button, and the text changes only with
+**Use it**.
+
+With a rule against "very", the sentence "This is **very**
+good, [here](https://example.com)." may come back as "This is **good**,
+[here](https://example.com)."
+
+- The author needs the **Get AI rewrites for Vale findings** permission, as
+  well as **Use the Vale check endpoint**. The site needs a default chat
+  model in the AI module's settings. Without either, there is no button.
+- Vale checks each rewrite on the server. A rewrite is offered only when it
+  has fewer alerts than the sentence. The model gets at most two tries.
+- In CKEditor 5 the rewrite keeps the sentence's inline formatting, such as
+  links and bold text, and **Use it** is one undo step.
+- A link in the rewrite keeps its address when the sentence had a link to
+  the same host, or the host is in the AI module's allowed hosts. The AI
+  module takes the address out of any other link a model adds.
+- With the caret in a finding, Ctrl+. moves the focus to the card's buttons,
+  or Cmd+. on macOS. Escape moves it back to the text.
+- An author gets 20 rewrites a minute. Change `suggest_limit` and
+  `suggest_window` in `vale_ai.settings` to change that. A sentence of more
+  than 5,000 characters is refused.
+- A list under an editor that cannot mark findings has no button, as the
+  list cannot change that editor's text.
+- A Vale guardrail under **Global AI guardrails** also runs on these
+  requests. See [A guardrail for AI responses](guardrail.md).
+
+## The Vale browser extension
+
 Editors who use the [Vale browser
 extension](https://github.com/vale-cli/vale-web) would see each finding
 twice. Set the extension to **On demand** on the site to stop that.

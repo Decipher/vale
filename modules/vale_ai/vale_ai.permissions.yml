@@ -1,0 +1,3 @@
+use vale ai rewrites:
+  title: 'Get AI rewrites for Vale findings'
+  description: "Each rewrite sends a sentence of the text to the site's default chat model."
