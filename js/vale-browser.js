@@ -437,4 +437,40 @@
       return server(value);
     }
   };
+
+  /**
+   * What an author can do about a finding, beyond reading it.
+   *
+   * Another module adds a function to this list. It is given an alert and a
+   * context, and gives an element to show with the finding, or null for
+   * none. The context has:
+   * - field: the entity_type, bundle, field, id, format and langcode of the
+   *   value, as the body of a check holds them.
+   * - sentence(): gives the sentence the finding is in, as the value holds
+   *   it.
+   * - replace(text): puts a text in place of that sentence. It gives false
+   *   when the sentence has changed since sentence() gave it.
+   * - show(text): gives such a text as the author reads it, without markup.
+   * - keep(on): keeps the finding on screen while on is true, such as while
+   *   a request runs.
+   *
+   * @type {Array<function(object, object): (HTMLElement|null)>}
+   */
+  Drupal.vale.actions = Drupal.vale.actions || [];
+
+  /**
+   * Gives the elements of a finding's actions.
+   *
+   * @param {object} alert
+   *   The alert.
+   * @param {object} context
+   *   The context, as Drupal.vale.actions describes it.
+   *
+   * @return {Array<HTMLElement>}
+   *   The elements. Empty when no module adds an action.
+   */
+  Drupal.vale.actionElements = (alert, context) =>
+    Drupal.vale.actions
+      .map((action) => action(alert, context))
+      .filter((element) => Boolean(element));
 })(Drupal, drupalSettings, window.ValeCommon);

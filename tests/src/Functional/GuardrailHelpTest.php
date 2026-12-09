@@ -11,7 +11,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Tests the help topic of the Vale AI submodule.
+ * Tests the help topics of the Vale AI submodule.
  *
  * @group vale
  * @runTestsInSeparateProcesses
@@ -45,7 +45,7 @@ class GuardrailHelpTest extends BrowserTestBase {
   }
 
   /**
-   * Tests that the topic renders.
+   * Tests that the topics render.
    */
   public function testTopic(): void {
     $this->drupalLogin($this->asAccount($this->drupalCreateUser(['access help pages'])));
@@ -53,6 +53,11 @@ class GuardrailHelpTest extends BrowserTestBase {
     $this->assertSession()->statusCodeEquals(200);
     $this->assertSession()->pageTextContains("Have an answer from the AI module rewritten, or stopped, when it breaks the site's Vale style rules.");
     $this->assertSession()->pageTextContains('Post generate Guardrails');
+
+    $this->drupalGet('admin/help/topic/vale_ai.rewrites');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->pageTextContains('Let authors get an AI rewrite of the sentence a Vale finding is in, while they edit.');
+    $this->assertSession()->pageTextContains('Get AI rewrites for Vale findings');
   }
 
 }

@@ -1,6 +1,6 @@
 name: 'Vale AI'
 type: module
-description: 'Checks text from the AI module with Vale, as a guardrail.'
+description: 'Checks text from the AI module with Vale, as a guardrail, and offers AI rewrites of text with Vale findings.'
 package: Text
 core_version_requirement: ^10.5 || ^11 || ^12
 dependencies:

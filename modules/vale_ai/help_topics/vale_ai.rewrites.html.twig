@@ -1,0 +1,17 @@
+---
+label: 'Offering AI rewrites of text with Vale findings'
+related:
+  - vale.overview
+  - vale.field
+  - vale_ai.guardrail
+---
+<h2>{% trans %}Goal{% endtrans %}</h2>
+<p>{% trans %}Let authors get an AI rewrite of the sentence a Vale finding is in, while they edit.{% endtrans %}</p>
+<h2>{% trans %}Steps{% endtrans %}</h2>
+<ol>
+  <li>{% trans %}In the <em>Manage</em> administrative menu, go to <em>Configuration</em> &gt; <em>AI</em> &gt; <em>AI Infrastructure</em> &gt; <em>Default Models for AI Operations</em>, and choose a default model for <em>Chat</em>.{% endtrans %}</li>
+  <li>{% trans %}Go to <em>People</em> &gt; <em>Permissions</em>, and give authors <em>Get AI rewrites for Vale findings</em> and <em>Use the Vale check endpoint</em>.{% endtrans %}</li>
+  <li>{% trans %}Edit content with a field Vale checks. Each finding has a <em>Suggest a rewrite</em> button, in its card in CKEditor 5 and in its row under a text area. Click it, then click <em>Use it</em> or <em>Dismiss</em>.{% endtrans %}</li>
+</ol>
+<h2>{% trans %}Additional resources{% endtrans %}</h2>
+<p>{% trans %}Only the sentence and its alerts go to the model, and only when the author clicks the button. A rewrite is offered only when Vale finds fewer alerts in it. In CKEditor 5, press Ctrl+. with the caret in a finding to move to the card's buttons, or Cmd+. on macOS, and Escape to move back. Each author gets 20 rewrites a minute. The file docs/editing.md in the Vale module has more.{% endtrans %}</p>

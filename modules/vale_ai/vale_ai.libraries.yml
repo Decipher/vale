@@ -1,0 +1,13 @@
+# Adds the "Suggest a rewrite" action to each finding an author can act on.
+# ValeAiHooks makes it a dependency of the base module's libraries that show
+# findings, so it loads wherever they do.
+suggest:
+  js:
+    js/vale-ai-suggest.js: {}
+  css:
+    component:
+      css/vale-ai-suggest.css: {}
+  dependencies:
+    - core/drupal
+    - core/drupal.announce
+    - core/drupalSettings

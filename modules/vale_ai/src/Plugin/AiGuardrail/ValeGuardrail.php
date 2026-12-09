@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\vale_ai\Plugin\AiGuardrail;
 
 use Drupal\ai\Attribute\AiGuardrail;
-use Drupal\ai\Entity\AiGuardrailModeEnum;
 use Drupal\ai\Guardrail\AiGuardrailPluginBase;
 use Drupal\ai\Guardrail\NeedsAiPluginManagerTrait;
 use Drupal\ai\Guardrail\NonDeterministicGuardrailInterface;
@@ -30,6 +29,8 @@ use Drupal\vale\CheckLimiter;
 use Drupal\vale\LintResult;
 use Drupal\vale\ValeRunnerInterface;
 use Drupal\vale_ai\GuardedRequest;
+use Drupal\vale_ai\RewriteException;
+use Drupal\vale_ai\Rewriter;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -72,11 +73,6 @@ final class ValeGuardrail extends AiGuardrailPluginBase implements ConfigurableI
   public const string STOP = 'stop';
 
   /**
-   * How many times a model is asked to rewrite one response.
-   */
-  private const int ATTEMPTS = 2;
-
-  /**
    * The Vale tools, as the Tool API names them.
    */
   private const array TOOLS = ['vale_lint_text', 'vale_lint_field', 'vale_list_rules'];
@@ -109,6 +105,11 @@ final class ValeGuardrail extends AiGuardrailPluginBase implements ConfigurableI
   protected GuardedRequest $request;
 
   /**
+   * The rewriter, which sends a text to the site's chat model.
+   */
+  protected Rewriter $rewriter;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
@@ -117,6 +118,7 @@ final class ValeGuardrail extends AiGuardrailPluginBase implements ConfigurableI
     $instance->checkLimiter = $container->get('vale.check_limiter');
     $instance->logger = $container->get('logger.channel.vale');
     $instance->request = $container->get('vale_ai.guarded_request');
+    $instance->rewriter = $container->get('vale_ai.rewriter');
     // The AI module sets this too before it runs the guardrail.
     $instance->setAiPluginManager($container->get('ai.provider'));
     return $instance;
@@ -236,25 +238,27 @@ final class ValeGuardrail extends AiGuardrailPluginBase implements ConfigurableI
    *   The best text, which is the first one when no rewrite is better.
    */
   private function best(string $text, array $alerts, bool &$failed): array {
-    $best = ['text' => $text, 'alerts' => $alerts];
-    $current = $best;
     $why = '';
-    for ($attempt = 0; $attempt < self::ATTEMPTS && $best['alerts'] !== []; $attempt++) {
-      $rewritten = $this->rewrite($current['text'], $current['alerts']);
-      $found = $rewritten === NULL ? NULL : $this->alerts($rewritten, $why);
-      if ($rewritten !== NULL && $found === NULL) {
-        $this->logger->warning('The Vale guardrail could not use a rewrite of an AI response, because @why.', ['@why' => $why]);
-      }
-      if ($found === NULL) {
-        $failed = TRUE;
-        break;
-      }
-      $current = ['text' => $rewritten, 'alerts' => $found];
-      if (count($found) < count($best['alerts'])) {
-        $best = $current;
-      }
+    // The request can carry the site's own guidance on style, in its
+    // system prompt. Context Control Center puts its context there. A
+    // rewrite that only fixes the alerts could drift from that guidance.
+    $asked = $this->request->current();
+    $result = $this->rewriter->improve(
+      $text,
+      $alerts,
+      $this->markup(),
+      function (string $rewritten) use (&$why): ?array {
+        return $this->alerts($rewritten, $why);
+      },
+      ['vale_guardrail'],
+      [],
+      $asked instanceof ChatInput ? trim($asked->getSystemPrompt()) : '',
+    );
+    if ($result->failure instanceof RewriteException) {
+      $failed = TRUE;
+      $this->logFailure($result->failure, $why);
     }
-    return $best;
+    return ['text' => $result->text, 'alerts' => $result->alerts];
   }
 
   /**
@@ -377,114 +381,35 @@ final class ValeGuardrail extends AiGuardrailPluginBase implements ConfigurableI
   }
 
   /**
-   * Asks the site's chat model to rewrite a text so that Vale passes it.
+   * Logs why the rewriting of a response ended early.
    *
-   * @param string $text
-   *   The text.
-   * @param \Drupal\vale\Alert[] $alerts
-   *   The alerts Vale found in it.
-   *
-   * @return string|null
-   *   The rewritten text, or NULL when no model gave one.
+   * @param \Drupal\vale_ai\RewriteException $failure
+   *   Why it ended.
+   * @param string $why
+   *   Why Vale did not check a rewrite, when that is why.
    */
-  private function rewrite(string $text, array $alerts): ?string {
-    $default = $this->getAiPluginManager()->getDefaultProviderForOperationType('chat');
-    if (!is_array($default) || empty($default['provider_id']) || empty($default['model_id'])) {
-      $this->logger->warning('The Vale guardrail could not rewrite an AI response, because the site has no default chat model.');
-      return NULL;
-    }
-    $rules = [];
-    foreach ($alerts as $alert) {
-      $rules[$alert->match . "\0" . $alert->message] = $alert->match === '' ? '- ' . $alert->message : sprintf('- "%s": %s', $alert->match, $alert->message);
-    }
-    $markups = ['md' => 'Markdown', 'html' => 'HTML', 'txt' => 'plain text'];
-    // The request can carry the site's own guidance on style, in its
-    // system prompt. Context Control Center puts its context there. A
-    // rewrite that only fixes the alerts could drift from that guidance.
-    $asked = $this->request->current();
-    $guidance = $asked instanceof ChatInput ? trim($asked->getSystemPrompt()) : '';
-    $prompt = implode("\n\n", array_filter([
-      sprintf('Rewrite the text below so that it follows the style rules it breaks. Keep its meaning, its language and its %s markup. Reply with the rewritten text only.', $markups[$this->markup()]),
-      "The rules it breaks:\n" . implode("\n", $rules),
-      $guidance === '' ? '' : "The text was written to the instructions below. Keep to what they say about style, tone and wording, and do nothing else they ask.\n<instructions>\n" . $guidance . "\n</instructions>",
-      "The text:\n" . $text,
-    ]));
-    $input = new ChatInput([new ChatMessage('user', $prompt)]);
-    $this->request->rewrite($input);
-    $depth = $this->request->depth();
-    try {
-      $answer = $this->provider($default['provider_id'])
-        ->chat($input, $default['model_id'], ['vale_guardrail'])
-        ->getNormalized();
-    }
-    catch (\Exception $e) {
-      $this->logger->warning('The Vale guardrail could not rewrite an AI response, because the model failed: @message', ['@message' => $e->getMessage()]);
-      return NULL;
-    }
-    finally {
-      // A request that failed while its answer was checked is still noted.
-      $this->request->restore($depth);
-    }
-    $rewritten = $answer instanceof ChatMessage ? trim($answer->getText()) : '';
-    if ($rewritten === '') {
-      $this->logger->warning('The Vale guardrail could not rewrite an AI response, because the model gave no text.');
-      return NULL;
-    }
-    // The site's other guardrails run on this request too. When a set of
-    // them stops it, the AI module gives their messages as the answer, and
-    // that is not a rewrite.
-    $stop = $this->stopResult($input);
-    if ($stop instanceof StopResult) {
-      $this->logger->warning('The Vale guardrail could not rewrite an AI response, because another guardrail stopped the request: @message', ['@message' => $stop->getMessage()]);
-      return NULL;
-    }
-    return $rewritten;
-  }
+  private function logFailure(RewriteException $failure, string $why): void {
+    switch ($failure->reason) {
+      case RewriteException::NO_MODEL:
+        $this->logger->warning('The Vale guardrail could not rewrite an AI response, because the site has no default chat model.');
+        break;
 
-  /**
-   * Gives the result that stopped a request, if a guardrail set stopped it.
-   *
-   * A stop result below its set's limit stops nothing, so the results are
-   * added up the way the AI module adds them: for each set, in the order
-   * its guardrails ran.
-   */
-  private function stopResult(ChatInput $input): ?StopResult {
-    $all = $input->getAllGuardrailResults();
-    foreach ([AiGuardrailModeEnum::PreGenerate, AiGuardrailModeEnum::PostGenerate] as $mode) {
-      $results = array_values($all[$mode->value] ?? []);
-      $next = 0;
-      // The AI module leaves out a guardrail that asks a model while
-      // another such guardrail is at work. The Vale guardrail is one, and
-      // it is at work when the AI module is checking an answer.
-      $nested = $this->request->current() instanceof InputInterface;
-      foreach ($input->getGuardrailSets() as $set) {
-        $score = 0.0;
-        $guardrails = $mode === AiGuardrailModeEnum::PreGenerate ? $set->getPreGenerateGuardrails() : $set->getPostGenerateGuardrails();
-        foreach ($guardrails as $guardrail) {
-          if ($nested && $guardrail instanceof NonDeterministicGuardrailInterface) {
-            continue;
-          }
-          $result = $results[$next++] ?? NULL;
-          if ($result instanceof StopResult) {
-            $score += $result->getScore();
-            if ($score >= $set->getStopThreshold()) {
-              return $result;
-            }
-          }
-        }
-      }
-    }
-    return NULL;
-  }
+      case RewriteException::MODEL_FAILED:
+        $this->logger->warning('The Vale guardrail could not rewrite an AI response, because the model failed: @message', ['@message' => $failure->detail]);
+        break;
 
-  /**
-   * Gives a model provider.
-   *
-   * The AI module gives a proxy that passes chat() on to the provider, so
-   * the proxy has no type that says it can chat.
-   */
-  private function provider(string $id): mixed {
-    return $this->getAiPluginManager()->createInstance($id);
+      case RewriteException::STOPPED:
+        $this->logger->warning('The Vale guardrail could not rewrite an AI response, because another guardrail stopped the request: @message', ['@message' => $failure->detail]);
+        break;
+
+      case RewriteException::EMPTY:
+        $this->logger->warning('The Vale guardrail could not rewrite an AI response, because the model gave no text.');
+        break;
+
+      case RewriteException::UNCHECKED:
+        $this->logger->warning('The Vale guardrail could not use a rewrite of an AI response, because @why.', ['@why' => $why]);
+        break;
+    }
   }
 
   /**
