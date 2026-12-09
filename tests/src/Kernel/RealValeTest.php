@@ -127,6 +127,29 @@ class RealValeTest extends KernelTestBase {
   }
 
   /**
+   * Tests that values linted together get what each gets by itself.
+   */
+  public function testLintMany(): void {
+    // Vale matches a section that names a whole file only against the bare
+    // name, so this value must not join the run.
+    file_put_contents($this->valeDirectory . '/.vale.ini', "\n[node.page.field_exact.txt]\nDemo.Very = NO\n", FILE_APPEND);
+    $values = [
+      'text' => ['text' => "This is very good.\nWe delve, really.", 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'again' => ['text' => 'Really very.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'callout' => ['text' => 'Very. We delve.', 'extension' => 'md', 'name' => 'paragraph.docs_callout.field_callout'],
+      'html' => ['text' => "<p>Fine.</p>\nThis is <em>very</em> good.", 'extension' => 'html', 'name' => 'node.page.body'],
+      'exact' => ['text' => 'Very. We delve.', 'extension' => 'txt', 'name' => 'node.page.field_exact'],
+    ];
+    $results = $this->runner()->lintMany($values);
+    $this->assertSame(['Demo.Delve'], array_column($this->summarise($results['callout']->alerts), 0));
+    $this->assertSame(['Demo.Delve'], array_column($this->summarise($results['exact']->alerts), 0));
+    $this->container->get('cache.vale')->deleteAll();
+    foreach ($values as $key => $value) {
+      $this->assertEquals($this->runner()->lint($value['text'], $value['extension'], $value['name']), $results[$key], $key);
+    }
+  }
+
+  /**
    * Tests a configuration Vale refuses.
    */
   public function testBrokenConfiguration(): void {

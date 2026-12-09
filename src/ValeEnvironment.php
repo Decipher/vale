@@ -76,6 +76,13 @@ class ValeEnvironment {
   protected ?string $fingerprint = NULL;
 
   /**
+   * The sections Vale matches against a path, keyed by the files read.
+   *
+   * @var array<string, string[]>
+   */
+  protected array $sections = [];
+
+  /**
    * Constructs a ValeEnvironment.
    *
    * @param \Drupal\Core\Cache\CacheBackendInterface $cache
@@ -540,6 +547,183 @@ class ValeEnvironment {
       throw new \RuntimeException(sprintf('The Vale configuration for a language could not be written to %s.', $directory));
     }
     return $file;
+  }
+
+  /**
+   * Makes a private temporary directory for texts linted together.
+   *
+   * Like a configuration from writeConfig(), it gets a name that cannot be
+   * guessed, and only this user may read it. mkdir() fails when the name is
+   * taken, so nothing can be put in its place. The caller removes it with
+   * removeBatchDirectory().
+   *
+   * @return string
+   *   The path to the directory.
+   *
+   * @throws \RuntimeException
+   *   When the directory cannot be made.
+   */
+  public function batchDirectory(): string {
+    $directory = $this->fileSystem->getTempDirectory();
+    $file = is_dir($directory) && is_writable($directory) ? $this->fileSystem->tempnam($directory, 'vale') : FALSE;
+    // The file only reserved the name. The directory takes its place.
+    if (!is_string($file) || !$this->fileSystem->unlink($file) || !mkdir($file, 0700)) {
+      throw new \RuntimeException(sprintf('A directory for Vale could not be made in %s.', $directory));
+    }
+    return $file;
+  }
+
+  /**
+   * Removes a directory that batchDirectory() made, with all it holds.
+   *
+   * @param string $directory
+   *   The path that batchDirectory() gave.
+   */
+  public function removeBatchDirectory(string $directory): void {
+    $this->fileSystem->deleteRecursive($directory);
+  }
+
+  /**
+   * Says whether Vale reads a file the way it reads text under a name.
+   *
+   * Vale matches each section of its configuration against the path it is
+   * given. Text on standard input is matched by its name, such as
+   * "node.page.body.html", and a file by its whole path. A section such as
+   * [*.md] matches both, but [node.page.body.html] matches only the name.
+   * The sections of the site's configuration, and those that packages
+   * installed, must all match the file and the name alike.
+   *
+   * @param string $path
+   *   The path of the file.
+   * @param string $name
+   *   The name the text would have on standard input.
+   *
+   * @return bool
+   *   TRUE when every section matches both or neither. FALSE when one
+   *   matches only one of them, or uses a pattern this cannot read.
+   */
+  public function readsPathAsName(string $path, string $name): bool {
+    $sections = $this->sections();
+    return $sections !== NULL && static::sectionsMatchAlike($sections, $path, $name);
+  }
+
+  /**
+   * Says whether sections match a path and a name alike.
+   *
+   * @param string[] $sections
+   *   The names of the sections, which are globs.
+   * @param string $path
+   *   The path of a file.
+   * @param string $name
+   *   The name the text would have on standard input.
+   *
+   * @return bool
+   *   TRUE when every section matches both or neither. FALSE when one
+   *   matches only one of them, or uses a pattern this cannot read.
+   */
+  public static function sectionsMatchAlike(array $sections, string $path, string $name): bool {
+    foreach ($sections as $section) {
+      // A section that starts with "!" may be read as the opposite of the
+      // rest. Both readings must agree.
+      foreach (array_unique([$section, ltrim($section, '!')]) as $glob) {
+        $pattern = static::globPattern($glob);
+        if ($pattern === NULL || preg_match($pattern, $path) !== preg_match($pattern, $name)) {
+          return FALSE;
+        }
+      }
+    }
+    return TRUE;
+  }
+
+  /**
+   * Lists the sections Vale matches against a path.
+   *
+   * @return string[]|null
+   *   The names of the sections in the site's configuration and in the
+   *   configurations that packages installed, or NULL when the site's
+   *   configuration cannot be read.
+   */
+  protected function sections(): ?array {
+    $config = $this->configPath();
+    if ($config === NULL) {
+      return NULL;
+    }
+    $files = [$config];
+    foreach ($this->stylesPaths() as $styles) {
+      array_push($files, ...(glob($styles . '/.vale-config/*.ini') ?: []));
+    }
+    $key = hash('sha256', implode("\0", array_map(static fn (string $file): string => $file . "\0" . file_get_contents($file), $files)));
+    if (!isset($this->sections[$key])) {
+      $sections = [];
+      foreach ($files as $file) {
+        preg_match_all('/^\s*\[([^\]]*)\]/m', (string) file_get_contents($file), $matches);
+        $sections = array_merge($sections, $matches[1]);
+      }
+      // These sections are not matched against a path.
+      $this->sections = [$key => array_values(array_diff(array_unique($sections), ['DEFAULT', 'formats', 'asciidoctor']))];
+    }
+    return $this->sections[$key];
+  }
+
+  /**
+   * Turns a section's glob into a regular expression.
+   *
+   * Vale reads a section's name as a glob in which "*" matches any text,
+   * "/" too. "?" matches one character, [a-z] and [!a-z] a character in or
+   * out of a set, and {a,b} either pattern.
+   *
+   * @param string $glob
+   *   The glob.
+   *
+   * @return string|null
+   *   The regular expression, or NULL for a glob this does not read.
+   */
+  public static function globPattern(string $glob): ?string {
+    $pattern = '';
+    $depth = 0;
+    $length = strlen($glob);
+    for ($i = 0; $i < $length; $i++) {
+      $character = $glob[$i];
+      if ($character === '\\') {
+        if (++$i === $length) {
+          return NULL;
+        }
+        $pattern .= preg_quote($glob[$i], '/');
+      }
+      elseif ($character === '*') {
+        $pattern .= '.*';
+      }
+      elseif ($character === '?') {
+        $pattern .= '.';
+      }
+      elseif ($character === '[') {
+        $end = strpos($glob, ']', $i + 1);
+        $set = $end === FALSE ? '' : substr($glob, $i + 1, $end - $i - 1);
+        $negated = str_starts_with($set, '!');
+        $set = $negated ? substr($set, 1) : $set;
+        // Only plain characters and ranges are read.
+        if ($end === FALSE || !preg_match('/^[A-Za-z0-9_.-]+$/', $set)) {
+          return NULL;
+        }
+        $pattern .= '[' . ($negated ? '^' : '') . $set . ']';
+        $i = $end;
+      }
+      elseif ($character === '{') {
+        $depth++;
+        $pattern .= '(?:';
+      }
+      elseif ($character === '}' && $depth > 0) {
+        $depth--;
+        $pattern .= ')';
+      }
+      elseif ($character === ',' && $depth > 0) {
+        $pattern .= '|';
+      }
+      else {
+        $pattern .= preg_quote($character, '/');
+      }
+    }
+    return $depth === 0 ? '/^' . $pattern . '$/s' : NULL;
   }
 
   /**

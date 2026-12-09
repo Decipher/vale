@@ -230,6 +230,21 @@ class FieldValidationTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a publishing save lints the entity and its components at once.
+   */
+  public function testPublishCheckOneRun(): void {
+    $this->config('vale.settings')->set('publish_only', TRUE)->save();
+    $paragraphs = [
+      Paragraph::create(['type' => 'docs_text', 'field_text' => 'We delve.']),
+      Paragraph::create(['type' => 'docs_text', 'field_text' => 'This is very good.']),
+    ];
+    $violations = $this->violations($this->page(['field_text' => 'Really fine.', 'status' => TRUE, 'field_content' => $paragraphs]));
+    $this->assertStringContainsString('Paragraph "Docs text", Text: Demo.Very', $violations[''][0]);
+    // The page and its paragraphs went to Vale in one run.
+    $this->assertCount(1, $this->valeRuns());
+  }
+
+  /**
    * Tests that a paragraph's error on publishing is not also a warning.
    *
    * The Paragraphs widget validates each paragraph by itself, which lists its

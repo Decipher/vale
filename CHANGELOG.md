@@ -36,6 +36,15 @@ and this project adheres to
 
 ### Changed
 
+- [#3645015](https://www.drupal.org/project/vale/issues/3645015): A scan, the
+  content report, `vale:lint` and the workspace check send the values of up
+  to 50 entities to one Vale run, and publishing an entity sends it and its
+  components to one run, rather than one run per value. With Vale 3.18.0, a
+  scan of 1,000 pages, each with a paragraph, took about 3 seconds rather
+  than 17 to 21. Each value is still cached
+  by itself, a failed run is tried again one value at a time, and a value
+  that a `.vale.ini` section names by its whole name still runs by itself.
+  `ValeRunnerInterface` has a new method, `lintMany()`.
 - [#3643006](https://www.drupal.org/project/vale/issues/3643006): The check
   endpoint's limits are in a new service, `vale.check_limiter`, and its field
   lookup and access check in `vale.field_check_access`, which the tools share.

@@ -34,6 +34,23 @@ interface ValeRunnerInterface {
   public function lint(string $text, string $extension = 'html', string $name = 'text', bool $store = TRUE, ?string $langcode = NULL): LintResult;
 
   /**
+   * Lints several pieces of text, in as few Vale runs as it can.
+   *
+   * Each text gets the result that lint() would give it, and is cached the
+   * same way. A run that fails is tried again one text at a time, so a text
+   * fails just as it would by itself.
+   *
+   * @param array<array-key, array{text: string, extension?: string, name?: string, langcode?: string|null}> $values
+   *   The texts, each with the arguments lint() takes for it.
+   * @param bool $store
+   *   Whether to cache the results.
+   *
+   * @return array<array-key, \Drupal\vale\LintResult>
+   *   The results, keyed and ordered as the texts are.
+   */
+  public function lintMany(array $values, bool $store = TRUE): array;
+
+  /**
    * Gives the file extension for a text format.
    *
    * @param string|null $format
