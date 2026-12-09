@@ -54,10 +54,10 @@ class ValeWidgetHooks {
    *   The field.
    *
    * @return bool
-   *   TRUE for a text or string field that Vale checks.
+   *   TRUE for a field outside a component tree that Vale checks.
    */
   protected function applies(FieldDefinitionInterface $field): bool {
-    return in_array($field->getType(), FieldSettings::FIELD_TYPES, TRUE) && FieldSettings::forField($field)->enabled;
+    return FieldSettings::fieldType($field->getType()) !== NULL && FieldSettings::forField($field)->enabled;
   }
 
   /**
@@ -183,14 +183,16 @@ class ValeWidgetHooks {
       }
     }
     $attribute = json_encode($data, JSON_THROW_ON_ERROR);
+    // The element of the property that holds the text, "value" for most.
+    $property = FieldSettings::fieldType($field->getType())['properties'][0] ?? 'value';
     // A text_format element moves its attributes onto its value element.
     if (($element['#type'] ?? NULL) === 'text_format') {
       $element['#attributes'] = $this->withAttribute($element['#attributes'] ?? [], $attribute);
     }
-    elseif (isset($element['value']) && is_array($element['value'])) {
-      $value = $element['value'];
+    elseif (isset($element[$property]) && is_array($element[$property])) {
+      $value = $element[$property];
       $value['#attributes'] = $this->withAttribute($value['#attributes'] ?? [], $attribute);
-      $element['value'] = $value;
+      $element[$property] = $value;
     }
     else {
       return;

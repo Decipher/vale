@@ -16,7 +16,7 @@ use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\vale\CheckLimiter;
-use Drupal\vale\ValeRunnerInterface;
+use Drupal\vale\FieldLinter;
 use Drupal\vale_tools\LimitedCheckTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -86,9 +86,9 @@ final class LintText extends ToolBase {
   use LimitedCheckTrait;
 
   /**
-   * The Vale runner.
+   * The field linter, which also lints text with no field.
    */
-  protected ValeRunnerInterface $runner;
+  protected FieldLinter $fieldLinter;
 
   /**
    * The language manager.
@@ -100,7 +100,7 @@ final class LintText extends ToolBase {
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
-    $instance->runner = $container->get('vale.runner');
+    $instance->fieldLinter = $container->get('vale.field_linter');
     $instance->checkLimiter = $container->get('vale.check_limiter');
     $instance->languageManager = $container->get('language_manager');
     return $instance;
@@ -116,7 +116,7 @@ final class LintText extends ToolBase {
     }
     // An agent draft is not content yet, so it is not stored.
     return $this->withinLimits(fn (): ExecutableResult => $this->alertsResult(
-      $this->runner->lint($values['text'], $values['markup'] ?? 'html', 'text', FALSE, $langcode),
+      $this->fieldLinter->lintWithoutField($values['text'], $values['markup'] ?? 'html', $langcode),
     ));
   }
 
