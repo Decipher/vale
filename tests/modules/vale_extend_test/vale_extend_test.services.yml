@@ -1,0 +1,10 @@
+services:
+  vale_extend_test.findings_subscriber:
+    class: Drupal\vale_extend_test\EventSubscriber\FindingsSubscriber
+    tags:
+      - { name: event_subscriber }
+  # Drupal 11.1 and later register the hook class by itself. Drupal 10 does
+  # not, and the procedural hooks in vale_extend_test.module fetch it from
+  # here.
+  Drupal\vale_extend_test\Hook\ValeExtendTestHooks:
+    autowire: true

@@ -33,6 +33,13 @@ and this project adheres to
   keeps the rest. It leaves alone the answer to a request that offers Vale's
   tools, such as the Vale assistant.
   Only `vale_ai` needs the AI module, 1.5 or later.
+- [#3645014](https://www.drupal.org/project/vale/issues/3645014): Other
+  modules can change findings and add field types. `ValueLintedEvent` fires
+  after a value is linted, and a subscriber can remove, add or change its
+  findings, wherever they are shown. A `vale` key on a field type definition,
+  set in `hook_field_info_alter()`, makes Vale check that field type. While
+  any module subscribes, findings while editing come from the server rather
+  than the browser build.
 
 ### Changed
 

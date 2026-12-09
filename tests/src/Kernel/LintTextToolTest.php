@@ -12,6 +12,7 @@ use Drupal\Tests\vale\Traits\ValeTestTrait;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\ToolRunner;
 use Drupal\vale\Controller\CheckController;
+use Drupal\vale_extend_test\EventSubscriber\FindingsSubscriber;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
@@ -187,6 +188,21 @@ class LintTextToolTest extends KernelTestBase {
     $this->assertTrue($this->runner()->run('vale_lint_text', ['text' => 'Very.'], account: $account)->getResult()->isSuccess());
     // The slot is free again after the call.
     $this->assertTrue($lock->acquire('vale.check.1'));
+  }
+
+  /**
+   * Tests that subscribers change the tool's alerts, with no field.
+   */
+  public function testSubscriber(): void {
+    $this->enableModules(['vale_extend_test']);
+    FindingsSubscriber::$texts = [];
+    FindingsSubscriber::$fields = [];
+    $account = $this->asAccount($this->createUser(['use vale check']));
+    $result = $this->runner()->run('vale_lint_text', ['text' => 'It is "very" good. TODO', 'markup' => 'txt'], account: $account)->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $result->getMessage());
+    $this->assertSame(['Extend.Todo'], array_column($result->getContextValues()['alerts'], 'rule'));
+    $this->assertSame(['It is "very" good. TODO'], FindingsSubscriber::$texts);
+    $this->assertSame([NULL], FindingsSubscriber::$fields);
   }
 
 }

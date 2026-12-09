@@ -23,7 +23,8 @@ final readonly class ValueResult {
    * @param string $component
    *   The UUID of the component instance, or an empty string.
    * @param string $prop
-   *   The prop name, or an empty string.
+   *   The prop name. For a value outside a component tree, the item property
+   *   that holds it, or an empty string for "value".
    * @param string $componentLabel
    *   The component instance's label, or an empty string.
    */
@@ -42,11 +43,11 @@ final readonly class ValueResult {
    * the instance's UUID, as Canvas's own errors do.
    *
    * @return string
-   *   A path such as "0.value", or "3.inputs.<uuid>.heading".
+   *   A path such as "0.value", "0.note" or "3.inputs.<uuid>.heading".
    */
   public function path(): string {
     if ($this->component === '') {
-      return $this->delta . '.value';
+      return $this->delta . '.' . ($this->prop === '' ? 'value' : $this->prop);
     }
     return implode('.', [$this->delta, 'inputs', $this->component, $this->prop]);
   }
