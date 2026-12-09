@@ -18,6 +18,10 @@ and this project adheres to
   Server Tool Bridge gives them to MCP clients. A call counts against the
   check endpoint's limits. Only `vale_tools` needs the Tool API,
   1.0.0-beta12 or later.
+- [#3645287](https://www.drupal.org/project/vale/issues/3645287): The
+  `vale_ai_assistant` recipe adds an AI Agents agent with the Vale tools, and
+  an AI Assistant for the AI Chatbot that runs it. It checks text with Vale
+  and rewrites it until Vale passes it.
 
 ### Changed
 

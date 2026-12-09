@@ -34,12 +34,14 @@
     "extra": {
         "drupal-lenient": {
             "allowed-list": [
+                "drupal/ai_agents",
                 "drupal/ai_ckeditor",
                 "drupal/canvas",
                 "drupal/entity_reference_revisions",
                 "drupal/field_validation",
                 "drupal/mcp_server",
                 "drupal/mcp_server_tool_bridge",
+                "drupal/modeler_api",
                 "drupal/paragraphs",
                 "drupal/tool"
             ]

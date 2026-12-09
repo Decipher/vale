@@ -1,0 +1,13 @@
+name: 'Vale AI assistant'
+description: 'Adds an AI agent that checks and rewrites text with Vale, and an AI Assistant for the AI Chatbot block that uses it.'
+type: 'Content authoring'
+install:
+  - tool_ai_connector
+  - ai_agents
+  - ai_assistant_api
+  - ai_chatbot
+  - vale_tools
+config:
+  # A site that applies the recipe again, or has edited the agent, keeps its
+  # own copy.
+  strict: false

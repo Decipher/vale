@@ -4,7 +4,8 @@
 #
 # Paragraphs, Entity Reference Revisions and Canvas are test-only dependencies
 # of vale. So are the Tool API, the AI module, MCP Server and MCP Server Tool
-# Bridge, which only the vale_tools tests use.
+# Bridge, which only the vale_tools tests use, and AI Agents and Modeler API,
+# which only the vale_ai_assistant recipe test uses.
 # Remove each pattern when its upstream issue is in a release.
 
 # Native return types, from the DebugClassLoader.
@@ -26,6 +27,14 @@
 %^ai_requirements without a #\[LegacyRequirementsHook\] attribute is deprecated%
 %^Using @EntityType annotation for plugin with ID ai_[a-z_]+ is deprecated%
 %^The "Drupal\\(ai|tool_ai_connector)\\Plugin\\AiFunctionCall\\[A-Za-z]+::execute\(\)" method will require a new "object\|null \$object" argument%
+
+# The AI module's AI Assistants API has no #[LegacyRequirementsHook] on its
+# requirements hook, and its chatbot blocks use the @Block annotation. Modeler
+# API, which AI Agents needs, uses the @EntityType annotation.
+# No upstream issue found for any of them (searched 2026-12-07).
+%^ai_assistant_api_requirements without a #\[LegacyRequirementsHook\] attribute is deprecated%
+%^Using @Block annotation for plugin with ID ai_(deepchat|chatbot)_block is deprecated%
+%^Using @EntityType annotation for plugin with ID modeler_api_[a-z_]+ is deprecated%
 
 # paragraphs.install calls module_set_weight(). vale does not.
 # https://www.drupal.org/i/3615094

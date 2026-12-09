@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 ##
-# Post-assemble hook: add the AI module to a build that can run it, for its
-# tests.
+# Post-assemble hook: add the AI module and AI Agents to a build that can run
+# them, for their tests and the development site's chatbot.
 #
-# ToolAiConnectorTest gives the vale_tools tools to the AI module. No AI
+# ToolAiConnectorTest gives the vale_tools tools to the AI module, and
+# AiAssistantRecipeTest applies recipes/vale_ai_assistant. No AI
 # release installs on Drupal 10.4 or earlier, or on 11.0 or 11.1, so it cannot
 # be a development requirement in composer.json: those builds would not
 # resolve. This adds it only to a build that can install it. On other builds
@@ -25,8 +26,14 @@ NEON
   echo "[ai] Drupal $version cannot run the AI module, so it is not added."
   exit 0
 fi
-if [ -d build/web/modules/contrib/ai ]; then
+if [ -d build/web/modules/contrib/ai_agents ]; then
   exit 0
 fi
-composer --working-dir=build require --dev --no-interaction --no-progress 'drupal/ai:^1.5@beta'
-echo "[ai] Added the AI module to the Drupal $version build."
+packages=('drupal/ai:^1.5@beta' 'drupal/ai_agents:^1.3')
+# The development site's chatbot needs a model provider. CI makes no calls to
+# one, so it does not get it.
+if [ -z "${CI:-}" ]; then
+  packages+=('drupal/ai_provider_anthropic:^1.2')
+fi
+composer --working-dir=build require --dev --no-interaction --no-progress "${packages[@]}"
+echo "[ai] Added ${packages[*]} to the Drupal $version build."

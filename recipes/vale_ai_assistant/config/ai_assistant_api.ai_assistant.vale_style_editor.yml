@@ -1,0 +1,22 @@
+langcode: en
+status: true
+dependencies: {  }
+id: vale_style_editor
+label: 'Vale style editor'
+description: 'Checks text with Vale, and rewrites it until Vale passes it.'
+allow_history: private_tempstore
+chat_memory_settings:
+  expiry: 604800
+pre_action_prompt: ''
+system_prompt: ''
+instructions: ''
+actions_enabled: {  }
+error_message: 'Sorry, something went wrong. Please try again.'
+specific_error_messages: {  }
+llm_provider: __default__
+llm_model: ''
+llm_configuration: {  }
+roles:
+  authenticated: authenticated
+use_function_calling: true
+ai_agent: vale_style_editor

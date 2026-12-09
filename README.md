@@ -280,7 +280,8 @@ save of one field would, and `vale_list_rules` lists the rules. The Tool
 API's `tool_ai_connector` gives them to the AI module and AI Agents, and MCP
 Server Tool Bridge gives them to MCP clients. A call needs the **Use the Vale
 check endpoint** permission, counts against the check endpoint's limits, and
-stores nothing. See
+stores nothing. The `vale_ai_assistant` recipe sets up the AI module's
+chatbot to check and fix text with them. See
 [Tools for AI agents and MCP clients](docs/tools.md), which has an example
 agent prompt.
 

@@ -1,0 +1,8 @@
+name: 'Vale dev AI chatbot'
+description: 'Places the AI Chatbot, with the Vale style editor assistant, on the development site''s admin pages.'
+type: 'Content authoring'
+recipes:
+  - vale_ai_assistant
+install:
+  - block
+  - claro

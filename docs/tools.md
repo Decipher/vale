@@ -90,7 +90,9 @@ text that goes into an entity that exists, as `/vale/check` does.
 `dr vale:rules` does. A field's level overrides and the levels a `.vale.ini`
 section sets are not shown. The list is every rule file in the styles
 directories, so it can hold a rule from a style that `.vale.ini` does not turn
-on. It is not the list of rules that run on a field.
+on. It is not the list of rules that run on a field. Vale's built-in rules,
+such as `Vale.Spelling` and `Vale.Repetition`, have no rule file and are not
+in the list.
 
 ## Limits
 
@@ -134,6 +136,54 @@ again on the fixed text, and save only when no error is left. If you are not
 sure what the house style asks for, call vale_list_rules first.
 ```
 
+## A chatbot that uses Vale
+
+The `vale_ai_assistant` recipe sets up the AI module's chatbot to check and
+fix text with Vale. It adds an AI Agents agent, **Vale style editor**, with
+the three Vale tools, and an AI Assistant of the same name that runs it. Ask
+the assistant to check a text, or a text for a field, and to fix it: it
+rewrites the sentences with alerts and checks each rewrite with Vale before
+it shows it. It cannot save content.
+
+```sh
+composer require 'drupal/tool:^1.0@beta' drupal/ai drupal/ai_agents
+drush recipe modules/contrib/vale/recipes/vale_ai_assistant
+```
+
+`drush recipe` needs Drush 13 or later, and Drush 13.7.5 or later on Drupal
+11.4. With an older Drush, such as Drush 12 on Drupal 10, run core's own
+command from the web root:
+
+```sh
+php core/scripts/drupal recipe modules/contrib/vale/recipes/vale_ai_assistant
+```
+
+Then:
+
+1. Install a model provider module, such as
+   [Anthropic Provider](https://www.drupal.org/project/ai_provider_anthropic).
+   The AI module and the recipe do not add one. Set it up under **AI Platform
+   Providers** (`/admin/config/ai/providers`), and check the chat model under
+   **Default Models for AI Operations** (`/admin/config/ai/settings`). The
+   assistant
+   uses the site's default chat model. A provider can set a model that is
+   retired: the Anthropic provider, up to 1.3.0-beta2, sets Claude Sonnet 4.5
+   and Opus 4.5, retired on 30 November 2026. The chatbot then repeats the
+   question back, and the site log has the provider's error.
+2. Place the **AI Chatbot (DeepChat)** block, for example in the admin theme's
+   content region, and pick the **Vale style editor** assistant.
+3. Give the roles that may use it **Access DeepChat API** and **Use the Vale
+   check endpoint**. `vale_lint_field` also needs edit access to the field,
+   and create access to the bundle the text is for. For text in an entity
+   that exists, update access to that entity is enough when its ID is given.
+   The assistant answers authenticated users.
+
+To change what the agent does, edit the **Vale style editor** agent under
+**AI Agents**.
+
+The recipe needs AI 1.5 or later and AI Agents 1.3 or later. Drupal 12 is not
+supported yet, because `tool_ai_connector` cannot load there.
+
 ## Versions tested
 
 The tools were tested with these versions. The Tool API is in beta, its
@@ -143,9 +193,14 @@ later versions can change how the tools are offered.
 - Tool API 1.0.0-beta12
 - AI 1.5.3, with the Tool API's `tool_ai_connector`, on Drupal 10 and 11.
   The connector does not load on Drupal 12
+- AI Agents 1.3.6, for the `vale_ai_assistant` recipe
+- The AI Chatbot with the Anthropic provider 1.2.2 and Claude Sonnet 5.5, by
+  hand on Drupal 11.4: each tool called from the chat, and a fix checked
+  again before it was shown
 - MCP Server 2.0.0-beta7, with MCP Server Tool Bridge 1.0.0-beta5 and the
   `mcp/sdk` library 0.9.0
 
 The kernel tests `ToolAiConnectorTest` and `ToolMcpTest` call the tools
 through the AI module's function calls and through a whole MCP session over
-the stdio transport. Neither calls a model provider.
+the stdio transport. `AiAssistantRecipeTest` applies the recipe. None calls a
+model provider.

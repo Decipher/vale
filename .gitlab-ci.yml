@@ -33,7 +33,7 @@ variables:
   # need, declare Drupal 12 support yet. vale does not need them at runtime,
   # so the next major jobs install them anyway. The AI module is left out:
   # only its 1.6 betas run on Drupal 12, and this makes Composer pick one.
-  _LENIENT_ALLOW_LIST: 'paragraphs,entity_reference_revisions,canvas,tool,ai_ckeditor,ai_content_suggestions,ai_logging,ai_translate,ai_validations,field_widget_actions,field_validation,mcp_server,mcp_server_tool_bridge'
+  _LENIENT_ALLOW_LIST: 'paragraphs,entity_reference_revisions,canvas,tool,ai_ckeditor,ai_content_suggestions,ai_logging,ai_translate,ai_validations,ai_agents,modeler_api,field_widget_actions,field_validation,mcp_server,mcp_server_tool_bridge'
   # The phpunit binary (_PHPUNIT_CONCURRENT: 0) loads phpunit.xml from the
   # project root. That file is the scaffold config for local and GitHub runs.
   # This flag points the binary at the DrupalCI config instead.
@@ -52,9 +52,9 @@ variables:
 # composer.json, because the scaffold's Drupal 10 builds read that file too.
 # So each composer job on Drupal 11.3 or later adds it to its own copy first,
 # as scripts/assemble-canvas.sh does for a scaffold build. The AI module, for
-# ToolAiConnectorTest, is added the same way where it installs: Drupal 10.5 or
-# later, or 11.2 or later. scripts/assemble-ai.sh does this for a scaffold
-# build.
+# ToolAiConnectorTest, and AI Agents, for AiAssistantRecipeTest, are added the
+# same way where they install: Drupal 10.5 or later, or 11.2 or later.
+# scripts/assemble-ai.sh does this for a scaffold build.
 .composer-base:
   before_script:
     - |
@@ -69,8 +69,8 @@ variables:
       fi
       # A range resolves to the newest release of its major, which installs it.
       if [[ $DRUPAL_CORE == main* ]] || php -r '$c = $argv[1]; $v = preg_replace("/[^0-9.].*$/", "", ltrim($c, "~^v")); exit((strpbrk($c[0], "~^") !== FALSE ? (int) $v >= 10 : (version_compare($v, "10.5", ">=") && version_compare($v, "11", "<")) || version_compare($v, "11.2", ">=")) ? 0 : 1);' "$DRUPAL_CORE"; then
-        composer require --dev --no-update --no-interaction 'drupal/ai:^1.5@beta'
-        echo "[ai] Added the AI module for Drupal $DRUPAL_CORE."
+        composer require --dev --no-update --no-interaction 'drupal/ai:^1.5@beta' 'drupal/ai_agents:^1.3'
+        echo "[ai] Added the AI module and AI Agents for Drupal $DRUPAL_CORE."
       else
         echo "[ai] Drupal $DRUPAL_CORE cannot run the AI module, so it is not added."
       fi

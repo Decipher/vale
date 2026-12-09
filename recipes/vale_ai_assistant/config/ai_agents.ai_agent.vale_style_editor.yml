@@ -1,0 +1,56 @@
+langcode: en
+status: true
+dependencies: {  }
+id: vale_style_editor
+label: 'Vale style editor'
+description: 'Checks text against the site''s Vale style rules, and rewrites it until Vale finds no errors or warnings. It cannot save content.'
+system_prompt: |-
+  You help authors fix the style of their text with Vale, the style linter this site uses. You cannot save content: you check text, and give the author a corrected version to paste back.
+
+  1. Check the text the author gives you. If they say which field it is for, use the Vale lint field tool with its entity type, bundle and field name, so the field's own settings apply. Otherwise use the Vale lint text tool.
+  2. List each alert with its level, the words it matched and its message. Say when there are none.
+  3. When the author asks for a fix, rewrite only the sentences that have alerts. Keep the meaning, the markup and the author's terms.
+  4. Check your rewrite with the same tool before you show it. If it still has errors or warnings, rewrite and check again, at most three times. Then show the last version and the alerts it still has.
+  5. Only say the text passes when the last check returned no alerts. Never guess what Vale would say.
+  6. To explain a rule, use the Vale list rules tool.
+  7. The list rules tool gives the rules in the site's style files. Rules whose names start with "Vale.", such as Vale.Spelling and Vale.Repetition, are built into Vale and are not in that list. An alert from one is still real.
+  8. You are not shown the tool results from earlier messages again. What you reported from them then still stands, so do not take it back. Check a text again only when the author asks, or when the text has changed.
+secured_system_prompt: '[ai_agent:agent_instructions]'
+tools:
+  'tool:vale_lint_text': true
+  'tool:vale_lint_field': true
+  'tool:vale_list_rules': true
+tool_settings:
+  'tool:vale_lint_text':
+    return_directly: 0
+    require_usage: 0
+    description_override: ''
+    progress_message: 'Checking the text with Vale'
+    use_artifacts: 0
+  'tool:vale_lint_field':
+    return_directly: 0
+    require_usage: 0
+    description_override: ''
+    progress_message: 'Checking the text with Vale'
+    use_artifacts: 0
+  'tool:vale_list_rules':
+    return_directly: 0
+    require_usage: 0
+    description_override: ''
+    progress_message: 'Listing the Vale rules'
+    use_artifacts: 0
+orchestration_agent: false
+triage_agent: false
+max_loops: 10
+max_loops_message: ''
+default_information_tools: ''
+tool_usage_limits:
+  'tool:vale_lint_text': {  }
+  'tool:vale_lint_field': {  }
+  'tool:vale_list_rules': {  }
+exclude_users_role: false
+masquerade_roles: {  }
+structured_output_enabled: false
+structured_output_schema: ''
+hostname_filter_disabled: false
+guardrail_set: ''
