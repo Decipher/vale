@@ -10,6 +10,8 @@ use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\Core\Url;
+use Drupal\vale\Event\ValueLintedEvent;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Gives editor plugins what the vale/browser library needs.
@@ -42,6 +44,8 @@ class ValeBrowser {
    *   The query string core adds to asset URLs.
    * @param \Drupal\vale\ValePackages $packages
    *   The packer for the styles.
+   * @param \Symfony\Component\EventDispatcher\EventDispatcherInterface $eventDispatcher
+   *   The event dispatcher.
    */
   public function __construct(
     protected ValeEnvironment $environment,
@@ -50,6 +54,7 @@ class ValeBrowser {
     protected FileUrlGeneratorInterface $fileUrlGenerator,
     protected AssetQueryStringInterface $assetQueryString,
     protected ValePackages $packages,
+    protected EventDispatcherInterface $eventDispatcher,
   ) {}
 
   /**
@@ -74,9 +79,10 @@ class ValeBrowser {
     if ($field_settings->enabled) {
       $entity_type = $field->getTargetEntityTypeId();
       $key = implode('.', [$entity_type, $field->getTargetBundle() ?? $entity_type, $field->getName()]);
+      $type = FieldSettings::fieldType($field->getType());
       $vale['fields'][$key] = [
         'name' => $field_settings->name($field),
-        'plain' => in_array($field->getType(), FieldLinter::PLAIN_TYPES, TRUE),
+        'plain' => $type !== NULL && $type['format'] === NULL,
         'minLevel' => $field_settings->minLevel,
         'disabledRules' => $field_settings->disabledRules,
         'levelOverrides' => (object) $field_settings->levelOverrides,
@@ -130,7 +136,9 @@ class ValeBrowser {
    */
   protected function urls(): array {
     $path = $this->moduleList->getPath('vale') . '/js/';
-    $wasm = $this->environment->wasmUrls();
+    // The browser build cannot run what other modules do to findings, so
+    // while any module does, values are checked on the server only.
+    $wasm = $this->eventDispatcher->hasListeners(ValueLintedEvent::class) ? [] : $this->environment->wasmUrls();
     $kept = ['query' => ['v' => $this->environment->fingerprint()]];
     $query = static::cacheBuster($this->moduleList->getExtensionInfo('vale')['version'] ?? NULL, $this->assetQueryString->get());
     return [
