@@ -174,6 +174,22 @@ class LanguageTest extends KernelTestBase {
   }
 
   /**
+   * Tests that values linted together are each read in their own language.
+   */
+  public function testLintManyLanguages(): void {
+    $results = $this->container->get('vale.runner')->lintMany([
+      'fr' => ['text' => 'Très very.', 'extension' => 'txt', 'name' => 'node.page.field_text', 'langcode' => 'fr'],
+      'fr_again' => ['text' => 'Très beau.', 'extension' => 'txt', 'name' => 'node.page.field_text', 'langcode' => 'fr'],
+      'en' => ['text' => 'Très very.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+    ]);
+    $this->assertSame(['Demo.Tres', 'Demo.Very'], $this->rules($results['fr']->alerts));
+    $this->assertSame(['Demo.Tres'], $this->rules($results['fr_again']->alerts));
+    $this->assertSame(['Demo.Very'], $this->rules($results['en']->alerts));
+    // The French values share a run, and the English one runs by itself.
+    $this->assertSame(['fr', 'fr', 'en'], $this->languages());
+  }
+
+  /**
    * Tests that a French translation is read in French.
    */
   public function testTranslation(): void {
