@@ -10,6 +10,9 @@ It is made for AI that writes content, such as an AI Automators field.
 
 Only `vale_ai` needs the AI module. Vale itself does not.
 
+The submodule also offers authors an AI rewrite of a sentence with a
+finding. See [AI rewrites](editing.md#ai-rewrites).
+
 ## Installing
 
 ```sh

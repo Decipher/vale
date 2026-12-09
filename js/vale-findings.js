@@ -7,7 +7,9 @@
  * or the text has an error. Selecting a finding selects its text in the
  * field. A value in CKEditor 5 with the Vale findings plugin is left to the
  * plugin, which marks the findings in the text, and has no list. A value in
- * any other editor gets the list, as that editor cannot mark them.
+ * any other editor gets the list, as that editor cannot mark them. Another
+ * module can add actions to a finding through Drupal.vale.actions. They show
+ * only where the finding's text can be changed in the field.
  *
  * The markup is core's: a details element with the classes the admin theme
  * styles, and a table in it. So it looks as the rest of the form does.
@@ -123,12 +125,12 @@
    */
   function marksFindings(element) {
     const editor = editorOf(element);
-    return Boolean(
-      editor &&
-        editor.editor === 'ckeditor5' &&
-        editor.editorSettings &&
-        Array.isArray(editor.editorSettings.plugins) &&
-        editor.editorSettings.plugins.includes('valeFindings.ValeFindings'),
+    if (!editor || editor.editor !== 'ckeditor5' || !editor.editorSettings) {
+      return false;
+    }
+    const { plugins } = editor.editorSettings;
+    return (
+      Array.isArray(plugins) && plugins.includes('valeFindings.ValeFindings')
     );
   }
 
@@ -428,6 +430,57 @@
     }
 
     /**
+     * Gives what an action needs to work on a finding.
+     *
+     * @param {object} finding
+     *   The finding.
+     *
+     * @return {object}
+     *   The context, as Drupal.vale.actions describes it.
+     */
+    context(finding) {
+      const { element } = this;
+      // Where the sentence an action was last given is, and what it was. A
+      // rewrite of it must not go over text the author has changed since.
+      let given = null;
+      return {
+        field: {
+          entity_type: this.value.entityType,
+          bundle: this.value.bundle,
+          field: this.value.field,
+          id: this.value.entityId === undefined ? null : this.value.entityId,
+          format: ValeText.formatOf(element),
+          langcode: this.value.langcode || null,
+        },
+        sentence: () => {
+          const [from, to] = ValeText.sentenceOf(
+            element.value,
+            finding.start,
+            finding.end,
+          );
+          given = { from, to, text: element.value.slice(from, to) };
+          return given.text;
+        },
+        replace: (text) => {
+          if (
+            given === null ||
+            element.value.slice(given.from, given.to) !== given.text
+          ) {
+            return false;
+          }
+          element.setRangeText(text, given.from, given.to, 'end');
+          // The list hears of the change as it does of typing.
+          element.dispatchEvent(new Event('input', { bubbles: true }));
+          element.focus();
+          return true;
+        },
+        show: (text) => text,
+        // A row stays until the text changes.
+        keep: () => {},
+      };
+    }
+
+    /**
      * Makes the row of a finding.
      *
      * @param {object} finding
@@ -485,6 +538,11 @@
         ].join(':');
         textCell.append(button);
       }
+      // An action changes the text, so it is offered only where the text
+      // can be selected.
+      const actions = editorOf(this.element)
+        ? []
+        : Drupal.vale.actionElements(alert, this.context(finding));
 
       const about = make('div', 'vale-findings__about');
       about.append(make('code', 'vale-findings__rule', alert.rule));
@@ -499,6 +557,11 @@
         make('div', 'vale-findings__message', alert.message),
         about,
       );
+      if (actions.length > 0) {
+        const group = make('div', 'vale-findings__actions');
+        group.append(...actions);
+        findingCell.append(group);
+      }
 
       row.append(levelCell, textCell, findingCell);
       return row;

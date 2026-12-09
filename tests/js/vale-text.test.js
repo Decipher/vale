@@ -156,3 +156,59 @@ test('htmlText() keeps the offset in the HTML of each character', () => {
   assert.equal(text, 'a b');
   assert.deepEqual(at, [0, 1, 5]);
 });
+
+test('sentenceOf() gives the sentence around a span', () => {
+  const sentence = (text, start, end) => {
+    const [from, to] = ValeText.sentenceOf(text, start, end);
+    return text.slice(from, to);
+  };
+  const text = 'It is fine. It is very good! Is it? Yes.';
+  const at = text.indexOf('very');
+  assert.equal(sentence(text, at, at + 4), 'It is very good!');
+  assert.deepEqual(ValeText.sentenceOf(text, at, at + 4), [12, 28]);
+  // The first and the last sentence end at the ends of the text.
+  assert.equal(sentence(text, 0, 2), 'It is fine.');
+  assert.equal(sentence(text, text.length - 4, text.length), 'Yes.');
+  // A full stop with no white space after it ends no sentence.
+  assert.equal(
+    sentence('See example.com now. Go.', 4, 11),
+    'See example.com now.',
+  );
+  assert.equal(
+    sentence('Version 1.2 is very good', 15, 19),
+    'Version 1.2 is very good',
+  );
+});
+
+test('sentenceOf() never leaves the line of the span', () => {
+  const text = 'One line\nIt is very good\nLast line. More.';
+  const at = text.indexOf('very');
+  assert.deepEqual(ValeText.sentenceOf(text, at, at + 4), [9, 24]);
+  // The white space around a sentence is left out.
+  const padded = 'Fine.   It is very good.  \nNext.';
+  const [from, to] = ValeText.sentenceOf(padded, 14, 18);
+  assert.equal(padded.slice(from, to), 'It is very good.');
+  // A span past the end of the text is read as the end of the text.
+  assert.deepEqual(ValeText.sentenceOf('Short.', 20, 30), [0, 6]);
+  assert.deepEqual(ValeText.sentenceOf('', 0, 0), [0, 0]);
+});
+
+test('sentenceOf() follows the rule of SentenceContext on the server', () => {
+  // The cases of tests/src/Unit/SentenceContextTest.php that are one line
+  // with no markup, each with the word that is marked.
+  [
+    ['One. Two very good. Three.', 'very', 'Two very good.'],
+    ['Very good. Next.', 'Very', 'Very good.'],
+    ['Fine. It is very good', 'very', 'It is very good'],
+    ['Caf\u00e9. Na\u00efve and very.', 'very', 'Na\u00efve and very.'],
+    [
+      'See vale.sh for very good docs.',
+      'very',
+      'See vale.sh for very good docs.',
+    ],
+  ].forEach(([text, word, expected]) => {
+    const at = text.indexOf(word);
+    const [from, to] = ValeText.sentenceOf(text, at, at + word.length);
+    assert.equal(text.slice(from, to), expected);
+  });
+});

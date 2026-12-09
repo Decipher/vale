@@ -6,7 +6,8 @@
  * extension, https://github.com/vale-cli/vale-web, at commit
  * 4a0732a0cc8044e996936b638896b8261d9e6579. Changed to plain JavaScript,
  * styled by css/vale-findings.css, and cut down to the rule, the message and
- * the rule's link: the marks are advice, so the card offers no fixes.
+ * the rule's link: the marks are advice, so the card offers no fixes of its
+ * own. Another module can add actions to it through Drupal.vale.actions.
  *
  * MIT License
  *
@@ -67,11 +68,63 @@
       this.pop.className = 'vale-card';
       this.pop.hidden = true;
       this.pop.setAttribute('role', 'tooltip');
-      // Clicking the card must not take the focus from the editor.
+      // TRUE while an action keeps the card open, such as during a request.
+      this.kept = false;
+      // What Escape does when the focus is in the card. The editor sets it
+      // to take the focus back.
+      this.back = null;
+      // The element the card is for, such as the editor's text. The card
+      // stays open when the focus goes from the card back to it.
+      this.home = null;
+      // Clicking the card must not take the focus from the editor. A button
+      // in it is still clicked.
       this.pop.addEventListener('mousedown', (event) => event.preventDefault());
       this.pop.addEventListener('mouseenter', () => this.cancelHide());
       this.pop.addEventListener('mouseleave', () => this.hideSoon());
+      // The focus can leave the card by the Tab key, with no mouse to leave
+      // it. The card is then hidden as it is when the mouse leaves.
+      this.pop.addEventListener('focusout', (event) => {
+        const next = event.relatedTarget;
+        if (
+          !this.pop.contains(next) &&
+          !(this.home && this.home.contains(next))
+        ) {
+          this.hideSoon();
+        }
+      });
+      this.pop.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && this.back) {
+          // The key must not also close a dialog the editor is in.
+          event.preventDefault();
+          event.stopPropagation();
+          this.back();
+        }
+      });
       (container || document.body).append(this.pop);
+      // Where the mark was when the card was last placed, and how far the
+      // page was scrolled then.
+      this.rect = null;
+      this.at = { x: 0, y: 0 };
+      // An action can make the card taller after it is placed, as when a
+      // rewrite shows. A card above its mark would then cover it, so the
+      // card is placed again when its size changes.
+      if (typeof ResizeObserver === 'function') {
+        this.sized = new ResizeObserver(() => {
+          if (this.isOpen() && this.rect) {
+            // The page can scroll after the card is placed, as when the
+            // focus moves in the card. The mark has moved by as much.
+            this.place(
+              new DOMRect(
+                this.rect.left + this.at.x - window.scrollX,
+                this.rect.top + this.at.y - window.scrollY,
+                this.rect.width,
+                this.rect.height,
+              ),
+            );
+          }
+        });
+        this.sized.observe(this.pop);
+      }
     }
 
     /**
@@ -81,8 +134,11 @@
      *   The alert, in the shape meta.vale gives it.
      * @param {DOMRect} rect
      *   Where the mark is in the viewport.
+     * @param {object} [context]
+     *   What an action needs to work on the finding, as Drupal.vale.actions
+     *   describes it. The card has no actions when not given.
      */
-    show(alert, rect) {
+    show(alert, rect, context) {
       this.cancelHide();
       if (this.alert === alert && !this.pop.hidden) {
         // The same finding may have moved, as when text before it changes.
@@ -90,6 +146,7 @@
         return;
       }
       this.alert = alert;
+      this.kept = false;
       this.pop.replaceChildren();
       this.pop.className = `vale-card vale-card--${alert.level}`;
 
@@ -113,6 +170,21 @@
         about.append(' ', ValeText.ruleLink(alert, 'vale-card__link'));
       }
       this.pop.append(head, message, about);
+
+      // A card with buttons is a small dialog that does not take over the
+      // page. With none, it stays a tooltip.
+      const actions = context ? Drupal.vale.actionElements(alert, context) : [];
+      if (actions.length > 0) {
+        const group = document.createElement('div');
+        group.className = 'vale-card__actions';
+        group.append(...actions);
+        this.pop.append(group);
+        this.pop.setAttribute('role', 'dialog');
+        this.pop.setAttribute('aria-label', Drupal.t('Vale finding'));
+      } else {
+        this.pop.setAttribute('role', 'tooltip');
+        this.pop.removeAttribute('aria-label');
+      }
       this.place(rect);
     }
 
@@ -123,6 +195,8 @@
      *   Where the mark is in the viewport.
      */
     place(rect) {
+      this.rect = rect;
+      this.at = { x: window.scrollX, y: window.scrollY };
       this.pop.hidden = false;
       const width = this.pop.offsetWidth;
       const height = this.pop.offsetHeight;
@@ -162,11 +236,65 @@
     }
 
     /**
+     * Tells whether the card has a button the author can use.
+     *
+     * @return {boolean}
+     *   TRUE when it is showing and has one.
+     */
+    hasActions() {
+      return this.isOpen() && this.pop.querySelector('button') !== null;
+    }
+
+    /**
+     * Moves the focus to the card's first button, for keyboard users.
+     *
+     * @return {boolean}
+     *   TRUE when a button took the focus.
+     */
+    focus() {
+      const button = this.isOpen()
+        ? this.pop.querySelector('button:not([disabled]):not([hidden])')
+        : null;
+      if (button) {
+        button.focus();
+      }
+      return Boolean(button);
+    }
+
+    /**
+     * Keeps the card open, or stops keeping it open.
+     *
+     * An action keeps it open while its request runs and its result shows.
+     *
+     * @param {boolean} on
+     *   TRUE to keep it open.
+     */
+    keep(on) {
+      this.kept = Boolean(on);
+      if (this.kept) {
+        this.cancelHide();
+      }
+    }
+
+    /**
      * Hides the card after a moment, so the pointer can move onto it.
      */
     hideSoon() {
       this.cancelHide();
-      this.timer = window.setTimeout(() => this.hide(), 250);
+      this.timer = window.setTimeout(() => this.leave(), 250);
+    }
+
+    /**
+     * Hides the card, unless the author is using it.
+     *
+     * It stays while an action keeps it open, and while the focus is in it.
+     */
+    leave() {
+      if (this.kept || this.pop.contains(document.activeElement)) {
+        this.cancelHide();
+        return;
+      }
+      this.hide();
     }
 
     /**
@@ -186,6 +314,7 @@
       this.cancelHide();
       this.pop.hidden = true;
       this.alert = null;
+      this.kept = false;
     }
 
     /**
@@ -193,6 +322,9 @@
      */
     destroy() {
       this.hide();
+      if (this.sized) {
+        this.sized.disconnect();
+      }
       this.pop.remove();
     }
   }

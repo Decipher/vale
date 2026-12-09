@@ -29,3 +29,20 @@ ai.guardrail.settings.vale:
             - rewrite
             - rewrite_stop
             - stop
+
+vale_ai.settings:
+  type: config_object
+  label: 'Vale AI settings'
+  mapping:
+    suggest_limit:
+      type: integer
+      label: 'Rewrites each user may get in one window'
+      constraints:
+        Range:
+          min: 1
+    suggest_window:
+      type: integer
+      label: 'Length of the rewrite window, in seconds'
+      constraints:
+        Range:
+          min: 1

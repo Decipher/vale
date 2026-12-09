@@ -6,10 +6,9 @@ namespace Drupal\vale\Controller;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
-use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\vale\CheckLimiter;
-use Drupal\vale\FieldCheckAccess;
+use Drupal\vale\CheckRequestReader;
 use Drupal\vale\FieldLinter;
 use Drupal\vale\SentenceContext;
 use Drupal\vale\ValeEnvironment;
@@ -28,11 +27,6 @@ use Symfony\Component\HttpFoundation\Request;
 final readonly class CheckController implements ContainerInjectionInterface {
 
   /**
-   * The keys a request may hold.
-   */
-  private const array KEYS = ['entity_type', 'bundle', 'id', 'field', 'format', 'langcode', 'text'];
-
-  /**
    * Constructs a CheckController.
    *
    * @param \Drupal\vale\FieldLinter $fieldLinter
@@ -43,21 +37,18 @@ final readonly class CheckController implements ContainerInjectionInterface {
    *   The config factory.
    * @param \Drupal\Core\Session\AccountInterface $account
    *   The current user.
-   * @param \Drupal\Core\Language\LanguageManagerInterface $languageManager
-   *   The language manager.
    * @param \Drupal\vale\CheckLimiter $checkLimiter
    *   The limits on checks.
-   * @param \Drupal\vale\FieldCheckAccess $fieldCheckAccess
-   *   The field lookup and its access check.
+   * @param \Drupal\vale\CheckRequestReader $checkRequestReader
+   *   The reader of a check's request.
    */
   public function __construct(
     private FieldLinter $fieldLinter,
     private ValeEnvironment $valeEnvironment,
     private ConfigFactoryInterface $configFactory,
     private AccountInterface $account,
-    private LanguageManagerInterface $languageManager,
     private CheckLimiter $checkLimiter,
-    private FieldCheckAccess $fieldCheckAccess,
+    private CheckRequestReader $checkRequestReader,
   ) {}
 
   /**
@@ -69,9 +60,8 @@ final readonly class CheckController implements ContainerInjectionInterface {
       $container->get('vale.environment'),
       $container->get('config.factory'),
       $container->get('current_user'),
-      $container->get('language_manager'),
       $container->get('vale.check_limiter'),
-      $container->get('vale.field_check_access'),
+      $container->get('vale.check_request_reader'),
     );
   }
 
@@ -92,49 +82,9 @@ final readonly class CheckController implements ContainerInjectionInterface {
       return new JsonResponse(['message' => 'Too many checks. Try again shortly.'], 429, ['Retry-After' => (string) $this->checkLimiter->window()]);
     }
 
-    $body = json_decode($request->getContent(), TRUE);
-    if (!is_array($body)) {
-      return $this->error('The request body must be a JSON object.', 400);
-    }
-    if ($unknown = array_diff(array_keys($body), self::KEYS)) {
-      return $this->error(sprintf('Unknown keys: %s. Only %s are accepted.', implode(', ', $unknown), implode(', ', self::KEYS)), 400);
-    }
-    foreach (['entity_type', 'bundle', 'field', 'text'] as $key) {
-      if (!is_string($body[$key] ?? NULL)) {
-        return $this->error(sprintf('"%s" must be a string.', $key), 400);
-      }
-    }
-    $id = $body['id'] ?? NULL;
-    if ($id !== NULL && !is_string($id) && !is_int($id)) {
-      return $this->error('"id" must be a string, an integer or null.', 400);
-    }
-    $format = $body['format'] ?? NULL;
-    if ($format !== NULL && !is_string($format)) {
-      return $this->error('"format" must be a string or null.', 400);
-    }
-    $langcode = $body['langcode'] ?? NULL;
-    if ($langcode !== NULL && !is_string($langcode)) {
-      return $this->error('"langcode" must be a string or null.', 400);
-    }
-    if ($langcode !== NULL && $this->languageManager->getLanguage($langcode) === NULL) {
-      return $this->error('"langcode" is not a language of the site.', 400);
-    }
-    if ($this->checkLimiter->isTooLong($body['text'])) {
-      return $this->error(sprintf('"text" is longer than %d characters.', CheckLimiter::MAX_LENGTH), 400);
-    }
-
-    if (!$this->fieldCheckAccess->bundleExists($body['entity_type'], $body['bundle'])) {
-      return $this->error('Unknown entity type or bundle.', 400);
-    }
-    // The editor must be able to make this content, or edit the entity named
-    // by "id", and edit this field. So the endpoint gives no one a linter for
-    // content they cannot write.
-    if (!$this->fieldCheckAccess->access($body['entity_type'], $body['bundle'], $body['field'], $id, $this->account)->isAllowed()) {
-      return $this->error(FieldCheckAccess::DENIED, 403);
-    }
-    $field = $this->fieldCheckAccess->field($body['entity_type'], $body['bundle'], $body['field']);
-    if (!$field) {
-      return $this->error('This field is not checked by Vale.', 400);
+    $check = $this->checkRequestReader->read($request, $this->account);
+    if ($check instanceof JsonResponse) {
+      return $check;
     }
 
     // Text in an editor changes with every check, so the result is not kept.
@@ -146,7 +96,7 @@ final readonly class CheckController implements ContainerInjectionInterface {
       return new JsonResponse(['message' => 'Vale is busy. Try again shortly.'], 503, ['Retry-After' => '1']);
     }
     try {
-      $result = $this->fieldLinter->lintText($field, $body['text'], $format, FALSE, $langcode);
+      $result = $this->fieldLinter->lintText($check->field, $check->text, $check->format, FALSE, $check->langcode);
     }
     finally {
       $this->checkLimiter->release($slot);
@@ -157,7 +107,7 @@ final readonly class CheckController implements ContainerInjectionInterface {
       $alerts[] = [
         'description' => $alert->description !== '' ? $alert->description : ($rules[$alert->rule]['description'] ?? ''),
         'link' => $alert->link !== '' ? $alert->link : ($rules[$alert->rule]['link'] ?? ''),
-        'sentence' => SentenceContext::around($body['text'], $alert),
+        'sentence' => SentenceContext::around($check->text, $alert),
       ] + $alert->toArray();
     }
 
@@ -174,21 +124,6 @@ final readonly class CheckController implements ContainerInjectionInterface {
       $response['reason'] = 'Vale could not check the text.';
     }
     return new JsonResponse($response);
-  }
-
-  /**
-   * Makes an error response.
-   *
-   * @param string $message
-   *   The message.
-   * @param int $status
-   *   The status code.
-   *
-   * @return \Symfony\Component\HttpFoundation\JsonResponse
-   *   The response.
-   */
-  private function error(string $message, int $status): JsonResponse {
-    return new JsonResponse(['message' => $message], $status);
   }
 
 }
