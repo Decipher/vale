@@ -131,6 +131,11 @@ class ToolMcpTest extends KernelTestBase {
       ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'],
     ];
     foreach ($calls as $i => $params) {
+      // A call with no arguments sends an empty object. PHP writes an
+      // empty array as a JSON list, which a server refuses.
+      if ($params['arguments'] === []) {
+        $params['arguments'] = new \stdClass();
+      }
       $requests[] = ['jsonrpc' => '2.0', 'id' => 3 + $i, 'method' => 'tools/call', 'params' => $params];
     }
     // Plain files, because the transport waits for input with
