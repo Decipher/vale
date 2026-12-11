@@ -172,6 +172,12 @@ that, with notes for Lagoon, Acquia, Pantheon, Platform.sh and Upsun.
 In **Manage fields**, edit a field and open **Prose checks**, then select
 **Check with Vale**. Any text or plain text field you add can be checked.
 Base fields such as the title cannot, and a body's summary is not checked.
+
+To turn many fields on or off at once, use the **Fields** tab of
+**Configuration > Content authoring > Vale**. It lists every text and plain
+text field, grouped by entity type and bundle. See
+[site settings](docs/settings.md#fields).
+
 Each field can also:
 
 - report only from a minimum level
