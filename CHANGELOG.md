@@ -33,6 +33,12 @@ and this project adheres to
   keeps the rest. It leaves alone the answer to a request that offers Vale's
   tools, such as the Vale assistant.
   Only `vale_ai` needs the AI module, 1.5 or later.
+- [#3645023](https://www.drupal.org/project/vale/issues/3645023): Each page in
+  the Canvas content list has a **Vale findings** operation, which opens the
+  content report for that page alone. The report takes the root type and ID
+  in its path, such as `/admin/reports/vale/canvas_page/1`, and its CSV export
+  keeps them. An update adds the two arguments to an existing site's report
+  view, and keeps a view that has arguments of its own.
 
 ### Changed
 
