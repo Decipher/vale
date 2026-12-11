@@ -36,7 +36,8 @@ markup and colours, so they follow Claro, and Gin's dark mode.
 Each widget of a checked field has a **Show findings while editing** setting
 on the form display, so a form mode can turn it off. It is on by default.
 The author needs the **Use the Vale check endpoint** permission. The summary
-of a text field with a summary is not checked while editing.
+of a text field with a summary has its own list of findings, under the
+summary.
 
 The marks are advice. The save still checks every value on the server. When
 Vale cannot run there, the save goes through with a notice, unless

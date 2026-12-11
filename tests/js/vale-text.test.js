@@ -101,6 +101,13 @@ test('formatOf() finds the format by the name of the value', () => {
     ValeText.formatOf(element('body[0][value]', { 'body[0][format]': format })),
     'basic_html',
   );
+  // A summary is saved in the format of its value.
+  assert.equal(
+    ValeText.formatOf(
+      element('body[0][summary]', { 'body[0][format]': format }),
+    ),
+    'basic_html',
+  );
   // With no such name, the wrapper is searched.
   assert.equal(
     ValeText.formatOf(element('other', {}, { querySelector: () => wrapped })),

@@ -176,10 +176,10 @@ class WorkspacePublishSubscriber implements EventSubscriberInterface {
    */
   protected function describe(Finding $finding): TranslatableMarkup {
     $where = $this->findingMessage->where($finding->entityType, $finding->bundle, $finding->label);
-    if ($finding->component !== '') {
-      // A value in a component tree is in the host itself. The field label
-      // names its component and prop.
-      $root = $finding->root();
+    $root = $finding->root();
+    if ($finding->component !== '' || ($finding->isSummary() && $root['entity_type'] === $finding->entityType && $root['id'] === $finding->entityId)) {
+      // A value in a component tree is in the host itself, and so is the
+      // summary of top-level content. The field label names the part.
       $where = $this->findingMessage->where($root['entity_type'], $root['bundle'], $root['label']);
     }
     elseif ($finding->host) {
