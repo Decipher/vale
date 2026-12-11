@@ -88,11 +88,16 @@ class AiAssistantRecipeTest extends KernelTestBase {
    */
   public function testDevRecipe(): void {
     $this->installConfig(['user']);
+    // The chatbot goes in the site's admin theme, whichever it is.
+    $this->container->get('theme_installer')->install(['stark']);
+    $this->config('system.theme')->set('admin', 'stark')->save();
     $path = $this->container->get('extension.list.module')->getPath('vale') . '/recipes/dev_ai_chatbot';
     RecipeRunner::processRecipe(Recipe::createFromDirectory($path));
 
-    $block = $this->container->get('entity_type.manager')->getStorage('block')->load('claro_vale_style_editor');
+    $block = $this->container->get('entity_type.manager')->getStorage('block')->load('vale_style_editor');
     $this->assertInstanceOf(ConfigEntityInterface::class, $block);
+    $this->assertSame('stark', $block->get('theme'));
+    $this->assertSame('content', $block->get('region'));
     $settings = $block->get('settings');
     $this->assertSame('ai_assistant_api_processor', $settings['chat_processor_plugin']);
     $this->assertSame('vale_style_editor', $settings['plugin_configuration']['assistant_id']);
