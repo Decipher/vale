@@ -141,6 +141,7 @@ class ContentWalker {
     $findings = [];
     foreach ($roots as [$type, $id]) {
       $host = $this->latest($type, $id);
+      $this->prefetch($host ? [$host] : []);
       foreach ($host ? $this->entity($host) : [] as $finding) {
         if ($finding->entityType === $entity_type_id && $finding->bundle === $bundle) {
           $findings[] = $finding;
@@ -470,6 +471,7 @@ class ContentWalker {
     $findings = [];
     foreach (array_chunk($keys, self::CHUNK) as $chunk) {
       $entities = $by_revision ? $storage->loadMultipleRevisions($chunk) : $storage->loadMultiple($chunk);
+      $this->prefetch($entities);
       foreach ($entities as $entity) {
         if ($entity instanceof FieldableEntityInterface) {
           array_push($findings, ...$this->entity($entity));
@@ -478,6 +480,25 @@ class ContentWalker {
       $this->resetCaches($entity_type->id());
     }
     return $findings;
+  }
+
+  /**
+   * Lints the values of some entities ahead, in as few Vale runs as can be.
+   *
+   * The walk is run once with nothing linted, to find the values. It only
+   * reads content, so the walk that follows gives the same findings.
+   *
+   * @param array<\Drupal\Core\Entity\EntityInterface> $entities
+   *   The entities about to be linted.
+   */
+  protected function prefetch(array $entities): void {
+    $this->fieldLinter->prefetch(function () use ($entities): void {
+      foreach ($entities as $entity) {
+        if ($entity instanceof FieldableEntityInterface) {
+          $this->entity($entity);
+        }
+      }
+    });
   }
 
   /**

@@ -98,6 +98,8 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
     // A component saved by itself is named, as it is when its host is
     // published.
     $component = $this->findingMessage->component($value);
+    // The entity's values and its components' go to Vale together.
+    $this->fieldLinter->prefetch(fn () => $this->collect($value, 0));
     foreach ($value->getFieldDefinitions() as $name => $definition) {
       foreach ($this->fieldLinter->lintValues($value->get($name)) as $located) {
         $result = $located->result;
@@ -207,6 +209,34 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
           // does, listed this error as a warning. Here it refuses the save.
           $this->alertCollector->remove($component, $name, $delta, $alert);
           $errors->add($constraint->message, $this->findingMessage->component($component) + $this->findingMessage->alert((string) $definition->getLabel(), $alert));
+        }
+      }
+    }
+  }
+
+  /**
+   * Asks for every value this check lints, so prefetch() can lint them ahead.
+   *
+   * It follows the components that checkComponents() follows, and adds
+   * nothing to the findings.
+   *
+   * @param \Drupal\Core\Entity\FieldableEntityInterface $entity
+   *   The entity.
+   * @param int $depth
+   *   How deep the entity is. The entity being saved is at 0.
+   */
+  protected function collect(FieldableEntityInterface $entity, int $depth): void {
+    foreach (array_keys($entity->getFieldDefinitions()) as $name) {
+      $this->fieldLinter->lintValues($entity->get($name));
+    }
+    if ($depth >= self::MAX_DEPTH) {
+      return;
+    }
+    foreach ($this->componentFields($entity) as $name) {
+      foreach ($entity->get($name) as $item) {
+        $component = $this->publishState->component($item->get('entity')->getValue(), $entity->language()->getId());
+        if ($component) {
+          $this->collect($component, $depth + 1);
         }
       }
     }
