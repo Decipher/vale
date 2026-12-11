@@ -185,7 +185,7 @@ class FieldValidationTest extends KernelTestBase {
    * Tests that Vale being unavailable never stops a save.
    */
   public function testUnavailable(): void {
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $page = $this->page(['field_text' => 'This is very good.']);
     $this->assertSame([], $this->violations($page));
     $unchecked = $this->container->get('vale.alert_collector')->unchecked();
@@ -198,7 +198,7 @@ class FieldValidationTest extends KernelTestBase {
    */
   public function testFailClosed(): void {
     $this->config('vale.settings')->set('fail_closed', TRUE)->save();
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $violations = $this->violations($this->page(['field_text' => 'Fine.']));
     $this->assertSame(['field_text.0.value'], array_keys($violations));
     $this->assertStringStartsWith('Text: Vale could not check this text.', $violations['field_text.0.value'][0]);

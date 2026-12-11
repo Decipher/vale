@@ -170,7 +170,7 @@ class BrowserConfigTest extends KernelTestBase {
 
     // Not a language of the site, or no configuration.
     $this->assertNotFound(fn (): Response => $this->controller()->config(new Request(), 'de'));
-    $this->setSetting('vale_config', NULL);
+    $this->setSetting('vale_config', FALSE);
     $this->assertNotFound(fn (): Response => $this->controller()->config(new Request(), 'en'));
   }
 
@@ -223,7 +223,7 @@ class BrowserConfigTest extends KernelTestBase {
     $this->assertNotSame($etag, $response->headers->get('ETag'));
 
     // No Vale, no styles.
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $this->container->get('vale.environment')->resetStylesPaths();
     $this->assertNotFound(fn (): Response => $this->controller()->styles(new Request()));
   }

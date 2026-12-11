@@ -16,6 +16,7 @@ services:
     class: Drupal\vale\Command\InstallCommand
     arguments:
       - '@vale.installer'
+      - '@vale.environment'
     tags:
       - { name: console.command }
   Drupal\vale\Command\StatusCommand:

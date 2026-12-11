@@ -97,7 +97,7 @@ class FormMessagesTest extends BrowserTestBase {
    * Tests that an author is told when the content was not checked.
    */
   public function testUnavailable(): void {
-    $this->setValeSetting('vale_binary', NULL);
+    $this->setValeSetting('vale_binary', FALSE);
     $this->drupalGet('node/add/page');
     $this->submitForm([
       'title[0][value]' => 'A page',
