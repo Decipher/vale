@@ -1,0 +1,39 @@
+<?php
+
+/**
+ * @file
+ * Hook implementations for the Vale AI module.
+ *
+ * Drupal 11.1 and later call the hook class in src/Hook directly and skip
+ * the functions marked #[LegacyHook]. Drupal 10 calls these functions.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Asset\AttachedAssetsInterface;
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\vale_ai\Hook\ValeAiHooks;
+
+/**
+ * Implements hook_js_settings_alter().
+ *
+ * Drupal 11.1 and later never call it, and coverage is measured there.
+ *
+ * @codeCoverageIgnore
+ */
+#[LegacyHook]
+function vale_ai_js_settings_alter(array &$settings, AttachedAssetsInterface $assets): void {
+  \Drupal::service(ValeAiHooks::class)->jsSettingsAlter($settings, $assets);
+}
+
+/**
+ * Implements hook_library_info_alter().
+ *
+ * Drupal 11.1 and later never call it, and coverage is measured there.
+ *
+ * @codeCoverageIgnore
+ */
+#[LegacyHook]
+function vale_ai_library_info_alter(array &$libraries, string $extension): void {
+  \Drupal::service(ValeAiHooks::class)->libraryInfoAlter($libraries, $extension);
+}

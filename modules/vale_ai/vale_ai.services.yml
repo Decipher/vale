@@ -6,3 +6,19 @@ services:
     arguments: ['@vale_ai.guarded_request']
     tags:
       - { name: event_subscriber }
+  # Sends a text and its alerts to the site's chat model for a rewrite. The
+  # guardrail and the rewrite endpoint share it.
+  vale_ai.rewriter:
+    class: Drupal\vale_ai\Rewriter
+    arguments:
+      - '@ai.provider'
+      - '@config.factory'
+      - '@vale_ai.guarded_request'
+  Drupal\vale_ai\Rewriter: '@vale_ai.rewriter'
+  # Hook classes. Drupal 11.1 and later register these by themselves.
+  # Drupal 10 does not, and its procedural hooks in vale_ai.module fetch
+  # them from here.
+  Drupal\vale_ai\Hook\ValeAiHooks:
+    arguments:
+      - '@current_user'
+      - '@vale_ai.rewriter'

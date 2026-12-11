@@ -82,6 +82,14 @@ services:
       - '@entity_field.manager'
       - '@vale.field_linter'
   Drupal\vale\FieldCheckAccess: '@vale.field_check_access'
+  # Reads the body of a check, and refuses a bad one. The check endpoint and
+  # the rewrite endpoint in vale_ai share it.
+  vale.check_request_reader:
+    class: Drupal\vale\CheckRequestReader
+    arguments:
+      - '@language_manager'
+      - '@vale.field_check_access'
+  Drupal\vale\CheckRequestReader: '@vale.check_request_reader'
   # Findings that did not stop a save, kept for the rest of the request.
   vale.alert_collector:
     class: Drupal\vale\AlertCollector
