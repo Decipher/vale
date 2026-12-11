@@ -184,6 +184,18 @@ To change what the agent does, edit the **Vale style editor** agent under
 The recipe needs AI 1.5 or later and AI Agents 1.3 or later. Drupal 12 is not
 supported yet, because `tool_ai_connector` cannot load there.
 
+## Related tools
+
+[Vale-MCP](https://github.com/ChrisChinchilla/Vale-MCP), by Chris Chinchilla
+and Fabrizio Ferri Benedetti, is an MCP server that runs beside Vale on your
+own computer. It gives an assistant tools to check a file, a directory or a
+text, to list and explain rules, and to sync style packages. Use it for text
+you write outside Drupal, such as a README or a documentation site.
+
+`vale_tools` is for text on a Drupal site. It checks with the site's Vale
+configuration, and `vale_lint_field` also applies the field's own settings.
+Its tools need a Drupal permission.
+
 ## Versions tested
 
 The tools were tested with these versions. The Tool API is in beta, its
