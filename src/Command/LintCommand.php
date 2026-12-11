@@ -28,7 +28,7 @@ final class LintCommand extends Command {
   use OutputTrait;
 
   /**
-   * How many entities --save lints before it writes to the report.
+   * How many entities are linted before their rows are printed and saved.
    */
   private const int CHUNK = 50;
 
@@ -140,7 +140,7 @@ final class LintCommand extends Command {
         throw new \InvalidArgumentException((string) $refusal);
       }
       if ($workspace !== NULL) {
-        $findings = $this->contentWalker->workspace($workspace);
+        $chunks = [$this->contentWalker->workspace($workspace)];
       }
       elseif ($scope !== NULL) {
         [$entity_type, $bundle] = explode(':', $scope, 2) + [1 => ''];
@@ -150,20 +150,17 @@ final class LintCommand extends Command {
         if (!$this->contentWalker->mayHoldProse($entity_type, $bundle)) {
           throw new \InvalidArgumentException(sprintf('No field in %s is checked with Vale.', $scope));
         }
-        $findings = $save
-          ? $this->saveBundle($entity_type, $bundle)
-          : $this->contentWalker->bundle($entity_type, $bundle);
-      }
-      elseif (!$save) {
-        $findings = $this->contentWalker->all();
+        $scannable = isset($this->contentWalker->scannableBundles()[$scope]);
+        // The report keeps rows by top-level content. A paragraph's findings
+        // belong to the page that holds it, so its bundle cannot be saved.
+        if ($save && !$scannable) {
+          throw new \InvalidArgumentException(sprintf('The report holds top-level content, so --save cannot be used with %s. Save the bundle that holds it instead.', $scope));
+        }
+        // A component bundle is linted through its hosts, all at once.
+        $chunks = $scannable ? $this->bundleChunks($entity_type, $bundle, $save) : [$this->contentWalker->bundle($entity_type, $bundle)];
       }
       else {
-        $findings = [];
-        foreach (array_keys($this->contentWalker->scannableBundles()) as $key) {
-          array_push($findings, ...$this->saveBundle(...explode(':', $key, 2)));
-        }
-        // Rows of bundles that no longer hold prose are stale too.
-        $this->findingStorage->clearStale(NULL, NULL, $this->time->getRequestTime());
+        $chunks = $this->allChunks($save);
       }
     }
     catch (\InvalidArgumentException $e) {
@@ -171,53 +168,74 @@ final class LintCommand extends Command {
       return self::FAILURE;
     }
 
-    $rows = [];
+    // Each chunk is printed before the next is linted, so a large site is
+    // never held in memory all at once.
     $failed = FALSE;
-    foreach ($findings as $finding) {
-      if ($finding->alert === NULL) {
-        $this->writeError($input, $output, sprintf('%s %s, %s: not checked. %s', $finding->entityType, $finding->entityId, $finding->place($finding->field), $finding->reason));
-        $failed = TRUE;
-        continue;
+    $rows = function () use ($chunks, $input, $output, &$failed): \Generator {
+      foreach ($chunks as $findings) {
+        $rows = [];
+        foreach ($findings as $finding) {
+          if ($finding->alert === NULL) {
+            $this->writeError($input, $output, sprintf('%s %s, %s: not checked. %s', $finding->entityType, $finding->entityId, $finding->place($finding->field), $finding->reason));
+            $failed = TRUE;
+            continue;
+          }
+          $failed = $failed || $finding->isError();
+          $rows[] = $this->row($finding);
+        }
+        yield $rows;
       }
-      $failed = $failed || $finding->isError();
-      $rows[] = $this->row($finding);
-    }
-    $this->writeRows($input, $output, $rows, self::LABELS, $fields);
+    };
+    $this->writeRowChunks($input, $output, $rows(), self::LABELS, $fields);
     return $failed ? self::FAILURE : self::SUCCESS;
   }
 
   /**
-   * Lints a bundle into the content report, a chunk at a time.
+   * Lints every bundle that holds prose, a chunk at a time.
+   *
+   * @param bool $save
+   *   Whether to store each chunk in the content report.
+   *
+   * @return \Generator<int, \Drupal\vale\Finding[]>
+   *   The findings of each chunk.
+   */
+  private function allChunks(bool $save): \Generator {
+    foreach (array_keys($this->contentWalker->scannableBundles()) as $key) {
+      [$entity_type, $bundle] = explode(':', $key, 2);
+      yield from $this->bundleChunks($entity_type, $bundle, $save);
+    }
+    if ($save) {
+      // Rows of bundles that no longer hold prose are stale too.
+      $this->findingStorage->clearStale(NULL, NULL, $this->time->getRequestTime());
+    }
+  }
+
+  /**
+   * Lints a bundle of top-level content, a chunk at a time.
    *
    * @param string $entity_type
    *   The entity type.
    * @param string $bundle
    *   The bundle.
+   * @param bool $save
+   *   Whether to store each chunk in the content report.
    *
-   * @return \Drupal\vale\Finding[]
-   *   The findings.
-   *
-   * @throws \InvalidArgumentException
-   *   When the entity type or the bundle does not exist.
+   * @return \Generator<int, \Drupal\vale\Finding[]>
+   *   The findings of each chunk.
    */
-  private function saveBundle(string $entity_type, string $bundle): array {
-    // The first page also checks that the bundle exists.
-    $keys = $this->contentWalker->idsAfter($entity_type, $bundle, NULL, self::CHUNK);
-    // The report keeps rows by top-level content. A paragraph's findings
-    // belong to the page that holds it, so its bundle cannot be saved.
-    if (!isset($this->contentWalker->scannableBundles()[$entity_type . ':' . $bundle])) {
-      throw new \InvalidArgumentException(sprintf('The report holds top-level content, so --save cannot be used with %s:%s. Save the bundle that holds it instead.', $entity_type, $bundle));
-    }
-    $findings = [];
+  private function bundleChunks(string $entity_type, string $bundle, bool $save): \Generator {
     $after = NULL;
-    for (; $keys; $keys = $this->contentWalker->idsAfter($entity_type, $bundle, $after, self::CHUNK)) {
+    while ($keys = $this->contentWalker->idsAfter($entity_type, $bundle, $after, self::CHUNK)) {
       $chunk = $this->contentWalker->lintKeys($entity_type, array_keys($keys));
-      $this->findingStorage->replace($entity_type, array_values($keys), $chunk);
-      array_push($findings, ...$chunk);
+      if ($save) {
+        $this->findingStorage->replace($entity_type, array_values($keys), $chunk);
+      }
+      yield $chunk;
       $after = end($keys);
     }
-    $this->findingStorage->clearStale($entity_type, $bundle, $this->time->getRequestTime());
-    return $findings;
+    if ($save) {
+      $this->findingStorage->clearStale($entity_type, $bundle, $this->time->getRequestTime());
+    }
   }
 
   /**

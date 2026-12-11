@@ -104,6 +104,57 @@ trait OutputTrait {
   }
 
   /**
+   * Prints a list of rows as each chunk of them arrives.
+   *
+   * JSON and CSV are written a chunk at a time, and read as if writeRows()
+   * had printed the whole list. A table needs every row to size its columns,
+   * so it is printed at the end.
+   *
+   * @param \Symfony\Component\Console\Input\InputInterface $input
+   *   The input.
+   * @param \Symfony\Component\Console\Output\OutputInterface $output
+   *   The output.
+   * @param iterable<list<array<string, mixed>>> $chunks
+   *   The rows, a chunk at a time.
+   * @param array<string, string> $labels
+   *   The label of each field, keyed by field name.
+   * @param string[] $fields
+   *   The fields to print, from outputFields().
+   */
+  protected function writeRowChunks(InputInterface $input, OutputInterface $output, iterable $chunks, array $labels, array $fields): void {
+    $format = $input->getOption('format');
+    if ($format !== 'json' && $format !== 'csv') {
+      $rows = [];
+      foreach ($chunks as $chunk) {
+        array_push($rows, ...$chunk);
+      }
+      $this->writeRows($input, $output, $rows, $labels, $fields);
+      return;
+    }
+    if ($format === 'csv') {
+      $output->write(self::csv([array_map(static fn (string $field): string => $labels[$field], $fields)]), FALSE, OutputInterface::OUTPUT_RAW);
+    }
+    $first = TRUE;
+    foreach ($chunks as $chunk) {
+      if (!$chunk) {
+        continue;
+      }
+      $rows = array_map(static fn (array $row): array => self::pick($row, $fields), $chunk);
+      if ($format === 'csv') {
+        $output->write(self::csv($rows), FALSE, OutputInterface::OUTPUT_RAW);
+        continue;
+      }
+      // Each row is indented as it would be inside the whole list.
+      $items = array_map(static fn (array $row): string => (string) preg_replace('/^/m', '    ', self::json($row)), $rows);
+      $output->write(($first ? "[\n" : ",\n") . implode(",\n", $items), FALSE, OutputInterface::OUTPUT_RAW);
+      $first = FALSE;
+    }
+    if ($format === 'json') {
+      $output->writeln($first ? '[]' : "\n]", OutputInterface::OUTPUT_RAW);
+    }
+  }
+
+  /**
    * Prints the properties of one record.
    *
    * @param \Symfony\Component\Console\Input\InputInterface $input

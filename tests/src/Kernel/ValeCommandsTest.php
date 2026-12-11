@@ -32,6 +32,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Output\StreamOutput;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -210,6 +211,102 @@ class ValeCommandsTest extends KernelTestBase {
   }
 
   /**
+   * Tests that vale:lint prints each chunk's rows before it lints the next.
+   */
+  public function testLintStreams(): void {
+    NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
+    $this->createValeTextField('node', 'article', 'field_text', TRUE);
+    Node::create(['type' => 'article', 'title' => 'News', 'field_text' => 'We delve.'])->save();
+    Node::create(['type' => 'page', 'title' => 'Guide', 'field_text' => 'This is very good.'])->save();
+
+    foreach ([['--format' => 'json'], ['--format' => 'csv', '--save' => TRUE]] as $options) {
+      // Each bundle runs Vale once, so the runs say how far the lint is.
+      $this->container->get('cache.vale')->deleteAll();
+      $before = count($this->valeRuns());
+      $stream = fopen('php://memory', 'w+');
+      $this->assertNotFalse($stream);
+      $output = new class($stream, $this->valeRuns(...)) extends StreamOutput {
+
+        /**
+         * The runs so far when each row was written.
+         *
+         * @var list<int>
+         */
+        public array $runs = [];
+
+        /**
+         * Constructs the output.
+         *
+         * @param resource $stream
+         *   The stream to write to.
+         * @param \Closure $valeRuns
+         *   Gives the Vale runs so far.
+         */
+        public function __construct($stream, private readonly \Closure $valeRuns) {
+          parent::__construct($stream);
+        }
+
+        /**
+         * {@inheritdoc}
+         */
+        protected function doWrite(string $message, bool $newline): void {
+          if (str_contains($message, 'Demo.')) {
+            $this->runs[] = count(($this->valeRuns)());
+          }
+          parent::doWrite($message, $newline);
+        }
+
+        /**
+         * Gives what was written.
+         */
+        public function contents(): string {
+          rewind($this->getStream());
+          return (string) stream_get_contents($this->getStream());
+        }
+
+      };
+      $this->command(LintCommand::class)->run(new ArrayInput($options), $output);
+      $label = (string) $options['--format'];
+      $this->assertCount($before + 2, $this->valeRuns(), $label);
+      // The first bundle's row is out before the second bundle is linted.
+      $this->assertSame($before + 1, $output->runs[0] ?? NULL, $label);
+
+      $contents = $output->contents();
+      if ($label === 'json') {
+        $rows = json_decode($contents, TRUE, 512, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($rows);
+        $this->assertEqualsCanonicalizing(['Demo.Delve', 'Demo.Very'], array_column($rows, 'rule'));
+        // Streamed JSON reads as the whole list printed at once.
+        $this->assertSame(json_encode($rows, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", $contents);
+      }
+      else {
+        $lines = explode("\n", trim($contents));
+        $this->assertCount(3, $lines);
+        $this->assertStringStartsWith('Host,Entity,', $lines[0]);
+      }
+    }
+    // The save wrote both bundles to the report.
+    $this->assertSame(2, (int) $this->container->get('database')->select('vale_finding')->countQuery()->execute()->fetchField());
+  }
+
+  /**
+   * Tests that a chunk with no finding adds nothing to the JSON list.
+   */
+  public function testLintStreamsNoFindings(): void {
+    NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
+    $this->createValeTextField('node', 'article', 'field_text', TRUE);
+    Node::create(['type' => 'article', 'title' => 'News', 'field_text' => 'Fine.'])->save();
+
+    // With no finding at all, the list is empty.
+    $empty = $this->runCommand(LintCommand::class, ['--format' => 'json']);
+    $this->assertSame("[]\n", $empty->getDisplay());
+
+    Node::create(['type' => 'page', 'title' => 'Guide', 'field_text' => 'We delve.'])->save();
+    $rows = $this->json($this->runCommand(LintCommand::class, ['--format' => 'json']));
+    $this->assertSame(['Demo.Delve'], array_column($rows, 'rule'));
+  }
+
+  /**
    * Tests --format=csv and --fields.
    */
   public function testCsvAndFields(): void {
@@ -292,6 +389,9 @@ class ValeCommandsTest extends KernelTestBase {
     $rules = $this->json($tester);
     $this->assertSame(['Demo.Delve', 'Demo.Really', 'Demo.Very'], array_keys($rules));
     $this->assertSame(['rule', 'level', 'message', 'description', 'link'], array_keys($rules['Demo.Delve']));
+    // A list that is not streamed is printed as CSV in one go.
+    $display = $this->runCommand(RulesCommand::class, ['--format' => 'csv', '--fields' => 'rule'])->getDisplay();
+    $this->assertSame("Rule\nDemo.Delve\nDemo.Really\nDemo.Very\n", $display);
     $display = $this->runCommand(RulesCommand::class)->getDisplay();
     $this->assertStringContainsString('Demo.Really', $display);
     $this->assertStringNotContainsString('Description', $display);
