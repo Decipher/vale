@@ -39,6 +39,7 @@ services:
       - '@file_url_generator'
       - '@asset.query_string'
       - '@vale.packages'
+      - '@event_dispatcher'
   Drupal\vale\ValeBrowser: '@vale.browser'
   vale.runner:
     class: Drupal\vale\ValeRunner
@@ -60,6 +61,7 @@ services:
     class: Drupal\vale\FieldLinter
     arguments:
       - '@vale.runner'
+      - '@event_dispatcher'
       # The Canvas component tree reader is set by ValeServiceProvider.
       - null
   Drupal\vale\FieldLinter: '@vale.field_linter'

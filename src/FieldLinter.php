@@ -8,6 +8,8 @@ use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\vale\Canvas\ComponentTreeProse;
+use Drupal\vale\Event\ValueLintedEvent;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Lints the values of a field, with that field's settings applied.
@@ -18,7 +20,10 @@ use Drupal\vale\Canvas\ComponentTreeProse;
 class FieldLinter {
 
   /**
-   * Field types that hold plain text, which is linted as text.
+   * Field types in FieldSettings::FIELD_TYPES that hold plain text.
+   *
+   * Plain text is linted as "txt". An added field type with no format
+   * property is plain text too.
    */
   public const array PLAIN_TYPES = ['string', 'string_long'];
 
@@ -60,11 +65,14 @@ class FieldLinter {
    *
    * @param \Drupal\vale\ValeRunnerInterface $runner
    *   The Vale runner.
+   * @param \Symfony\Component\EventDispatcher\EventDispatcherInterface $eventDispatcher
+   *   The event dispatcher.
    * @param \Drupal\vale\Canvas\ComponentTreeProse|null $componentTreeProse
    *   The reader of Canvas component trees, when Canvas is installed.
    */
   public function __construct(
     protected ValeRunnerInterface $runner,
+    protected EventDispatcherInterface $eventDispatcher,
     protected ?ComponentTreeProse $componentTreeProse = NULL,
   ) {}
 
@@ -148,7 +156,9 @@ class FieldLinter {
    *   The result.
    */
   protected function lintWith(FieldSettings $settings, FieldDefinitionInterface $field, string $text, ?string $format, bool $store = TRUE, bool $plain = FALSE, ?string $langcode = NULL): LintResult {
-    $extension = $plain || in_array($field->getType(), self::PLAIN_TYPES, TRUE) ? 'txt' : $this->runner->extensionForFormat($format);
+    $type = FieldSettings::fieldType($field->getType());
+    $plain = $plain || ($type !== NULL && $type['format'] === NULL);
+    $extension = $plain ? 'txt' : $this->runner->extensionForFormat($format);
     $name = $settings->name($field);
     $key = hash('sha256', $name . "\0" . $extension . "\0" . $langcode . "\0" . $text);
     if ($this->wanted !== NULL) {
@@ -167,7 +177,57 @@ class FieldLinter {
         array_shift($this->failed);
       }
     }
+    $result = $this->dispatch($result, $text, $extension, $name, $langcode, $field);
     return $result->withAlerts($settings->filter($result->alerts));
+  }
+
+  /**
+   * Lints text that belongs to no field, with no field's settings.
+   *
+   * The result is not cached, as the text is a draft.
+   *
+   * @param string $text
+   *   The text.
+   * @param string $extension
+   *   The extension to lint it as, such as "html", "md" or "txt".
+   * @param string|null $langcode
+   *   The langcode of the text, or NULL for English.
+   *
+   * @return \Drupal\vale\LintResult
+   *   The result, with every alert at every level.
+   */
+  public function lintWithoutField(string $text, string $extension = 'html', ?string $langcode = NULL): LintResult {
+    return $this->dispatch($this->runner->lint($text, $extension, 'text', FALSE, $langcode), $text, $extension, 'text', $langcode);
+  }
+
+  /**
+   * Lets other modules change the findings of text Vale checked.
+   *
+   * It runs after the runner's cache, so a change is never cached.
+   *
+   * @param \Drupal\vale\LintResult $result
+   *   Vale's result.
+   * @param string $text
+   *   The text.
+   * @param string $extension
+   *   The extension it was linted as.
+   * @param string $name
+   *   The name it was linted under.
+   * @param string|null $langcode
+   *   The langcode of the text, or NULL for English.
+   * @param \Drupal\Core\Field\FieldDefinitionInterface|null $field
+   *   The field, or NULL for text with no field.
+   *
+   * @return \Drupal\vale\LintResult
+   *   The result with the changed findings.
+   */
+  protected function dispatch(LintResult $result, string $text, string $extension, string $name, ?string $langcode, ?FieldDefinitionInterface $field = NULL): LintResult {
+    if (!$result->isChecked()) {
+      return $result;
+    }
+    $event = new ValueLintedEvent($text, $extension, $name, $langcode, $field, $result->alerts);
+    $this->eventDispatcher->dispatch($event);
+    return $result->withAlerts($event->getAlerts());
   }
 
   /**
@@ -183,16 +243,19 @@ class FieldLinter {
   public function lint(FieldItemListInterface $items): array {
     $field = $items->getFieldDefinition();
     $settings = FieldSettings::forField($field);
-    if (!$settings->enabled || $field->getType() === FieldSettings::COMPONENT_TREE) {
+    $type = FieldSettings::fieldType($field->getType());
+    if (!$settings->enabled || $type === NULL) {
       return [];
     }
+    // The main property, which is "value" for the field types Vale knows.
+    $property = $type['properties'][0];
     $results = [];
     foreach ($items as $delta => $item) {
-      $value = $item->get('value')->getValue();
+      $value = $item->get($property)->getValue();
       if (!is_string($value) || trim($value) === '') {
         continue;
       }
-      $format = $item->getProperties()['format'] ?? NULL;
+      $format = $type['format'] === NULL ? NULL : ($item->getProperties()[$type['format']] ?? NULL);
       $format = $format?->getValue();
       // Each value is read in the language of its translation.
       $results[$delta] = $this->lintWith($settings, $field, $value, is_string($format) ? $format : NULL, langcode: $items->getLangcode());
@@ -216,8 +279,9 @@ class FieldLinter {
     $field = $items->getFieldDefinition();
     if ($field->getType() !== FieldSettings::COMPONENT_TREE) {
       $results = [];
+      $property = FieldSettings::fieldType($field->getType())['properties'][0] ?? 'value';
       foreach ($this->lint($items) as $delta => $result) {
-        $results[] = new ValueResult($delta, $result);
+        $results[] = new ValueResult($delta, $result, prop: $property === 'value' ? '' : $property);
       }
       return $results;
     }

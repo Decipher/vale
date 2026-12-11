@@ -1,0 +1,6 @@
+name: 'Vale extend test'
+type: module
+description: 'Changes findings and adds a field type, for testing how modules extend Vale.'
+package: Testing
+core_version_requirement: ^10.3 || ^11 || ^12
+hidden: true

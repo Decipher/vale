@@ -38,7 +38,7 @@ class ValeServiceProvider extends ServiceProviderBase {
    */
   public function alter(ContainerBuilder $container): void {
     if ($container->hasDefinition('vale.component_tree_prose') && $container->hasDefinition('vale.field_linter')) {
-      $container->getDefinition('vale.field_linter')->setArgument(1, new Reference('vale.component_tree_prose'));
+      $container->getDefinition('vale.field_linter')->setArgument(2, new Reference('vale.component_tree_prose'));
     }
     if (!$container->hasDefinition('vale.content_walker')) {
       return;
