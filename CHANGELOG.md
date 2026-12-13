@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 1.1.1 (2026-12-13)
 
 ### Fixed
 
@@ -19,6 +19,14 @@ and this project adheres to
   export of the content report could stop partway through and still look like
   a finished download. The export now lifts PHP's time limit while it writes
   the rows.
+
+### Security
+
+- [#3646466](https://www.drupal.org/project/vale/issues/3646466): Alerts no
+  longer show text from a field the user cannot view, or from a paragraph in
+  such a field. The form messages and `meta.vale` on JSON:API responses listed
+  every alert, with the matched text, including alerts in fields hidden from
+  the user.
 
 ## 1.1.0 (2026-12-01)
 
@@ -96,6 +104,16 @@ and this project adheres to
   `table`, `json` or `csv` only. Drush's other formats, such as `yaml` and
   `tsv`, are gone, and so are its other output options, such as `--field`
   and `--filter`.
+
+## 1.0.3 (2026-12-13)
+
+### Security
+
+- [#3646466](https://www.drupal.org/project/vale/issues/3646466): Alerts no
+  longer show text from a field the user cannot view, or from a paragraph in
+  such a field. The form messages and `meta.vale` on JSON:API responses listed
+  every alert, with the matched text, including alerts in fields hidden from
+  the user.
 
 ## 1.0.2 (2026-11-18)
 

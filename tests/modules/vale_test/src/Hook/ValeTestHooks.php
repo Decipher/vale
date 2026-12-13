@@ -45,6 +45,9 @@ class ValeTestHooks {
    * Nobody may edit the text of a page titled "Locked". The rule needs the
    * entity's values, so it only applies when access is checked with them.
    *
+   * A test that hides a field sets its entity type and name in the state,
+   * such as "node.field_text". Then nobody may view that field.
+   *
    * @phpstan-param \Drupal\Core\Field\FieldItemListInterface<\Drupal\Core\Field\FieldItemInterface>|null $items
    */
   #[Hook('entity_field_access')]
@@ -52,7 +55,9 @@ class ValeTestHooks {
     $locked = $operation === 'edit'
       && $field_definition->getName() === 'field_text'
       && $items?->getEntity()->label() === 'Locked';
-    return AccessResult::forbiddenIf($locked);
+    $hidden = $operation === 'view'
+      && $this->state->get('vale_test_hidden_field') === $field_definition->getTargetEntityTypeId() . '.' . $field_definition->getName();
+    return AccessResult::forbiddenIf($locked || $hidden);
   }
 
 }
