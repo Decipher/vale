@@ -7,6 +7,7 @@ namespace Drupal\Tests\vale\Kernel;
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
+use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\Tests\vale\Traits\ValeContentTrait;
 use Drupal\Tests\vale\Traits\ValeTestTrait;
 use Drupal\vale\Alert;
@@ -48,6 +49,7 @@ class AlertDisplayTest extends KernelTestBase {
     'text',
     'user',
     'vale',
+    'vale_test',
   ];
 
   /**
@@ -91,6 +93,57 @@ class AlertDisplayTest extends KernelTestBase {
       'Prose not checked: Vale ran out of time.',
     ], $warnings);
     $this->assertSame([], $this->container->get('vale.alert_collector')->alerts());
+  }
+
+  /**
+   * Tests that a field the user cannot view gives no findings.
+   *
+   * An alert has the text it matched, so it would show the hidden text.
+   */
+  public function testHiddenField(): void {
+    $this->collect();
+    $collector = $this->container->get('vale.alert_collector');
+    $this->assertCount(2, $collector->alerts());
+
+    $this->container->get('state')->set('vale_test_hidden_field', 'node.field_text');
+    $this->assertSame([], $collector->alerts());
+  }
+
+  /**
+   * Tests that a hidden host field hides the findings of a saved paragraph.
+   *
+   * A paragraph validated by itself, as the Paragraphs widget does, is
+   * collected without its host. Its parent is found from the paragraph.
+   */
+  public function testHiddenHostFieldSaved(): void {
+    $this->installSchema('node', ['node_access']);
+    $paragraph = Paragraph::create(['type' => 'docs_text', 'field_text' => 'We delve.']);
+    Node::create(['type' => 'page', 'title' => 'Guide', 'field_content' => [$paragraph]])->save();
+    // A loaded paragraph knows its parent, as the Paragraphs widget's does.
+    $paragraph = Paragraph::load($paragraph->id());
+    $this->assertInstanceOf(Paragraph::class, $paragraph);
+    $collector = $this->container->get('vale.alert_collector');
+    $collector->add($paragraph, 'field_text', 0, new Alert('Demo.Delve', Alert::WARNING, "'delve' is an AI tell.", 1, 4, 8, 'delve'));
+    $this->assertCount(1, $collector->alerts());
+
+    $this->container->get('state')->set('vale_test_hidden_field', 'node.field_content');
+    $this->assertSame([], $collector->alerts());
+  }
+
+  /**
+   * Tests a component whose parents cannot all be followed.
+   *
+   * A paragraph that names itself as its parent is never followed up to a
+   * host. Its findings are left out, as a hidden field above it could not be
+   * ruled out.
+   */
+  public function testParentsNotFollowed(): void {
+    $paragraph = Paragraph::create(['type' => 'docs_text', 'field_text' => 'We delve.']);
+    $paragraph->save();
+    $paragraph->set('parent_type', 'paragraph')->set('parent_id', $paragraph->id())->set('parent_field_name', 'field_text')->save();
+    $collector = $this->container->get('vale.alert_collector');
+    $collector->add($paragraph, 'field_text', 0, new Alert('Demo.Delve', Alert::WARNING, "'delve' is an AI tell.", 1, 4, 8, 'delve'));
+    $this->assertSame([], $collector->alerts());
   }
 
   /**

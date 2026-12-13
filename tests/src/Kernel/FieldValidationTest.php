@@ -57,6 +57,7 @@ class FieldValidationTest extends KernelTestBase {
     'text',
     'user',
     'vale',
+    'vale_test',
   ];
 
   /**
@@ -359,6 +360,64 @@ class FieldValidationTest extends KernelTestBase {
       $this->violations($published),
     );
     $this->assertContains('paragraph.field_text:Demo.Delve', $this->collected());
+  }
+
+  /**
+   * Tests that a hidden host field hides the findings of its paragraphs.
+   *
+   * The paragraph's own field can be viewed, but the page's field that holds
+   * the paragraph cannot. The paragraph is new, so it has no parent yet.
+   */
+  public function testHiddenHostField(): void {
+    $this->config('vale.settings')->set('publish_only', TRUE)->save();
+    $values = fn (): array => ['status' => TRUE, 'field_content' => [Paragraph::create(['type' => 'docs_text', 'field_text' => 'We delve.'])]];
+    $this->assertSame([], $this->violations($this->page($values())));
+    $this->assertSame(['paragraph.field_text:Demo.Delve'], $this->collected());
+    $this->container->get('vale.alert_collector')->reset();
+
+    $this->container->get('state')->set('vale_test_hidden_field', 'node.field_content');
+    $this->assertSame([], $this->violations($this->page($values())));
+    $this->assertSame([], $this->collected());
+  }
+
+  /**
+   * Tests a hidden host field above a nested paragraph saved by itself.
+   *
+   * Saving the section checks its child from the section down. The page's
+   * field above the section is hidden, so the child's findings are too.
+   */
+  public function testHiddenHostFieldNestedSave(): void {
+    $this->config('vale.settings')->set('publish_only', TRUE)->save();
+    ParagraphsType::create(['id' => 'docs_section', 'label' => 'Docs section'])->save();
+    FieldStorageConfig::create([
+      'field_name' => 'field_children',
+      'entity_type' => 'paragraph',
+      'type' => 'entity_reference_revisions',
+      'cardinality' => -1,
+      'settings' => ['target_type' => 'paragraph'],
+    ])->save();
+    FieldConfig::create(['field_name' => 'field_children', 'entity_type' => 'paragraph', 'bundle' => 'docs_section'])->save();
+    $section = Paragraph::create(['type' => 'docs_section', 'field_children' => [Paragraph::create(['type' => 'docs_text', 'field_text' => 'Fine.'])]]);
+    $this->page(['status' => TRUE, 'field_content' => [$section]])->save();
+    $id = $section->id();
+    // The section as it is loaded to be saved by itself, with a finding in
+    // its child.
+    $edit = function () use ($id): Paragraph {
+      $section = Paragraph::load($id);
+      $this->assertInstanceOf(Paragraph::class, $section);
+      $child = $section->get('field_children')->entity;
+      $this->assertInstanceOf(Paragraph::class, $child);
+      $child->set('field_text', 'We delve.');
+      return $section;
+    };
+
+    $this->assertSame([], $this->violations($edit()));
+    $this->assertSame(['paragraph.field_text:Demo.Delve'], $this->collected());
+    $this->container->get('vale.alert_collector')->reset();
+
+    $this->container->get('state')->set('vale_test_hidden_field', 'node.field_content');
+    $this->assertSame([], $this->violations($edit()));
+    $this->assertSame([], $this->collected());
   }
 
   /**

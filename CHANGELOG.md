@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.3 (2026-12-13)
+
+### Security
+
+- [#3646466](https://www.drupal.org/project/vale/issues/3646466): Alerts no
+  longer show text from a field the user cannot view, or from a paragraph in
+  such a field. The form messages and `meta.vale` on JSON:API responses listed
+  every alert, with the matched text, including alerts in fields hidden from
+  the user.
+
 ## 1.0.2 (2026-11-18)
 
 ### Fixed

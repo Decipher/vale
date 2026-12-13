@@ -27,7 +27,7 @@ class FormMessagesTest extends BrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected static $modules = ['entity_reference_revisions', 'node', 'paragraphs', 'text', 'vale'];
+  protected static $modules = ['entity_reference_revisions', 'node', 'paragraphs', 'text', 'vale', 'vale_test'];
 
   /**
    * {@inheritdoc}
@@ -91,6 +91,20 @@ class FormMessagesTest extends BrowserTestBase {
     ], 'Save');
     $this->assertSession()->pageTextContains('Page A page has been created.');
     $this->assertSession()->pageTextContains('A page, Text: Demo.Delve: \'delve\' is an AI tell. (line 1: "delve")');
+  }
+
+  /**
+   * Tests that the messages leave out a field the user may not view.
+   */
+  public function testHiddenField(): void {
+    \Drupal::state()->set('vale_test_hidden_field', 'node.field_text');
+    $this->drupalGet('node/add/page');
+    $this->submitForm([
+      'title[0][value]' => 'A page',
+      'field_text[0][value]' => 'We delve.',
+    ], 'Save');
+    $this->assertSession()->pageTextContains('Page A page has been created.');
+    $this->assertSession()->pageTextNotContains('Demo.Delve');
   }
 
   /**

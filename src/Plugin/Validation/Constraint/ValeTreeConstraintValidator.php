@@ -116,8 +116,10 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
    *   The error-level findings so far.
    * @param int $depth
    *   How deep the components are.
+   * @param list<array{entity: \Drupal\Core\Entity\FieldableEntityInterface, field: string}> $parents
+   *   The reference fields that hold the entity, from the host down.
    */
-  protected function checkComponents(FieldableEntityInterface $entity, ValeTreeConstraint $constraint, FindingList $errors, int $depth): void {
+  protected function checkComponents(FieldableEntityInterface $entity, ValeTreeConstraint $constraint, FindingList $errors, int $depth, array $parents = []): void {
     if ($depth > self::MAX_DEPTH) {
       foreach ($this->componentFields($entity) as $name) {
         // Only a component would have been checked, as ContentWalker::walk()
@@ -145,8 +147,11 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
         // components are checked in its language.
         $component = $this->publishState->component($item->get('entity')->getValue(), $entity->language()->getId());
         if ($component) {
-          $this->checkComponent($component, $constraint, $errors);
-          $this->checkComponents($component, $constraint, $errors, $depth + 1);
+          // A new component has no parent yet, so the fields that hold it
+          // are passed down. AlertCollector checks the user may view them.
+          $held_by = [...$parents, ['entity' => $entity, 'field' => $name]];
+          $this->checkComponent($component, $constraint, $errors, $held_by);
+          $this->checkComponents($component, $constraint, $errors, $depth + 1, $held_by);
         }
       }
     }
@@ -161,8 +166,10 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
    *   The constraint.
    * @param \Drupal\vale\Plugin\Validation\Constraint\FindingList $errors
    *   The error-level findings so far.
+   * @param list<array{entity: \Drupal\Core\Entity\FieldableEntityInterface, field: string}> $parents
+   *   The reference fields that hold the component, from the host down.
    */
-  protected function checkComponent(FieldableEntityInterface $component, ValeTreeConstraint $constraint, FindingList $errors): void {
+  protected function checkComponent(FieldableEntityInterface $component, ValeTreeConstraint $constraint, FindingList $errors, array $parents): void {
     foreach ($component->getFieldDefinitions() as $name => $definition) {
       foreach ($this->fieldLinter->lint($component->get($name)) as $delta => $result) {
         $this->alertCollector->markLinted();
@@ -182,7 +189,7 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
         }
         foreach ($result->alerts as $alert) {
           if ($alert->level !== Alert::ERROR) {
-            $this->alertCollector->add($component, $name, $delta, $alert);
+            $this->alertCollector->add($component, $name, $delta, $alert, $parents);
             continue;
           }
           // Validating the component by itself, as the Paragraphs widget

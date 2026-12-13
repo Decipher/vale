@@ -41,6 +41,7 @@ class JsonApiValidationTest extends BrowserTestBase {
     'serialization',
     'text',
     'vale',
+    'vale_test',
   ];
 
   /**
@@ -193,6 +194,18 @@ class JsonApiValidationTest extends BrowserTestBase {
     // A write with no opted-in text gets no meta of its own.
     [, $document] = $this->patch($this->savedPage(), ['title' => 'Renamed']);
     $this->assertArrayNotHasKey('vale', $document['meta'] ?? []);
+  }
+
+  /**
+   * Tests that the meta leaves out a field the user may not view.
+   */
+  public function testHiddenField(): void {
+    $page = $this->savedPage(['field_text' => ['value' => 'We delve.', 'format' => 'plain_text']]);
+    \Drupal::state()->set('vale_test_hidden_field', 'node.field_text');
+    [$status, $document] = $this->patch($page, ['title' => 'Renamed']);
+    $this->assertSame(200, $status);
+    $this->assertArrayNotHasKey('field_text', $document['data']['attributes']);
+    $this->assertStringNotContainsString('delve', (string) json_encode($document));
   }
 
   /**
