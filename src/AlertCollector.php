@@ -17,9 +17,14 @@ use Drupal\Core\Entity\FieldableEntityInterface;
 class AlertCollector {
 
   /**
+   * How deep components are followed up to their host.
+   */
+  private const int MAX_DEPTH = 10;
+
+  /**
    * The findings, keyed so a value validated twice is listed once.
    *
-   * @var array<string, array{entity: \Drupal\Core\Entity\FieldableEntityInterface, field: string, delta: int, place: string, alert: \Drupal\vale\Alert}>
+   * @var array<string, array{entity: \Drupal\Core\Entity\FieldableEntityInterface, field: string, delta: int, place: string, alert: \Drupal\vale\Alert, parents: list<array{entity: \Drupal\Core\Entity\FieldableEntityInterface, field: string}>|null}>
    */
   protected array $alerts = [];
 
@@ -76,8 +81,11 @@ class AlertCollector {
    * @param string $place
    *   Where in the value the finding is, such as a component and prop in a
    *   Canvas component tree, or an empty string.
+   * @param list<array{entity: \Drupal\Core\Entity\FieldableEntityInterface, field: string}> $parents
+   *   The reference fields that hold a component, from the host down. Leave
+   *   it out to find them from the component when the alerts are given.
    */
-  public function add(FieldableEntityInterface $entity, string $field, int $delta, Alert $alert, string $place = ''): void {
+  public function add(FieldableEntityInterface $entity, string $field, int $delta, Alert $alert, string $place = '', ?array $parents = NULL): void {
     $this->linted = TRUE;
     $key = $this->key($entity, $field, $delta, $alert, $place);
     // Nothing is loaded here. This runs inside entity validation, and on a
@@ -91,6 +99,7 @@ class AlertCollector {
       'delta' => $delta,
       'place' => $place,
       'alert' => $alert,
+      'parents' => $parents,
     ];
   }
 
@@ -177,6 +186,10 @@ class AlertCollector {
   /**
    * Gives the findings.
    *
+   * An alert has the text it matched. So a finding in a field the current
+   * user may not view is left out, as JSON:API leaves out the field. So is a
+   * finding in a component held by such a field.
+   *
    * @return list<array{entity_type: string, bundle: string, uuid: string, label: string, field: string, field_label: string, delta: int, alert: \Drupal\vale\Alert}>
    *   The findings, in the order they were found. A finding in a component
    *   tree has its component and prop after the field label.
@@ -185,6 +198,9 @@ class AlertCollector {
     $alerts = [];
     foreach ($this->alerts as $finding) {
       $entity = $finding['entity'];
+      if (!$this->viewable($finding)) {
+        continue;
+      }
       $field_label = (string) $entity->getFieldDefinition($finding['field'])?->getLabel();
       $alerts[] = [
         'entity_type' => $entity->getEntityTypeId(),
@@ -198,6 +214,60 @@ class AlertCollector {
       ];
     }
     return $alerts;
+  }
+
+  /**
+   * Says whether the current user may view every field that holds a finding.
+   *
+   * @param array{entity: \Drupal\Core\Entity\FieldableEntityInterface, field: string, parents: list<array{entity: \Drupal\Core\Entity\FieldableEntityInterface, field: string}>|null} $finding
+   *   The finding.
+   *
+   * @return bool
+   *   TRUE when the field and the reference fields above it may be viewed.
+   */
+  protected function viewable(array $finding): bool {
+    // The fields passed in start below the entity that was validated. That
+    // entity can be a saved component, so the fields above it are found too.
+    $chain = $finding['parents'] ?? [];
+    $above = $this->parents($chain ? $chain[0]['entity'] : $finding['entity']);
+    if ($above === NULL) {
+      return FALSE;
+    }
+    $fields = [...$above, ...$chain, ['entity' => $finding['entity'], 'field' => $finding['field']]];
+    foreach ($fields as ['entity' => $entity, 'field' => $field]) {
+      if ($entity->hasField($field) && !$entity->get($field)->access('view')) {
+        return FALSE;
+      }
+    }
+    return TRUE;
+  }
+
+  /**
+   * Finds the reference fields that hold a component, from the host down.
+   *
+   * @param \Drupal\Core\Entity\FieldableEntityInterface $entity
+   *   The entity, which may be a component such as a paragraph.
+   *
+   * @return list<array{entity: \Drupal\Core\Entity\FieldableEntityInterface, field: string}>|null
+   *   The fields. None when the entity is not a component, or has no parent
+   *   yet. NULL when the parents go deeper than can be followed, so a hidden
+   *   field above them cannot be ruled out.
+   */
+  protected function parents(FieldableEntityInterface $entity): ?array {
+    $parents = [];
+    for ($depth = 0; PublishState::isComponentType($entity->getEntityType()) && method_exists($entity, 'getParentEntity'); $depth++) {
+      $parent = $entity->getParentEntity();
+      $field = $entity->hasField('parent_field_name') ? (string) $entity->get('parent_field_name')->value : '';
+      if (!$parent instanceof FieldableEntityInterface || $field === '') {
+        break;
+      }
+      if ($depth === self::MAX_DEPTH) {
+        return NULL;
+      }
+      array_unshift($parents, ['entity' => $parent, 'field' => $field]);
+      $entity = $parent;
+    }
+    return $parents;
   }
 
   /**
