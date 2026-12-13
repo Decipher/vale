@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.2 (2026-11-18)
+
+### Fixed
+
+- [#3638315](https://www.drupal.org/project/vale/issues/3638315): The
+  publishing check reported the depth limit for references that are not
+  components. It now reports it for component references only.
+- [#3638432](https://www.drupal.org/project/vale/issues/3638432): The content
+  report table did not fit admin themes such as Gin and Claro. Run
+  `drush updatedb` to replace the report view. A site that has changed the view
+  keeps it, and the update prints the two commands that install the new one.
+- [#3638318](https://www.drupal.org/project/vale/issues/3638318): A nested
+  paragraph's findings named its parent paragraph as their host. They now
+  name the top-level entity.
+- [#3639094](https://www.drupal.org/project/vale/issues/3639094): Several
+  findings in one field added new strings to translate. Each message is now
+  translated once.
+
 ## 1.0.1 (2026-10-31)
 
 ### Fixed
