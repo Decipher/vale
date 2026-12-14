@@ -39,6 +39,10 @@ and this project adheres to
 - [#3643006](https://www.drupal.org/project/vale/issues/3643006): The check
   endpoint's limits are in a new service, `vale.check_limiter`, and its field
   lookup and access check in `vale.field_check_access`, which the tools share.
+- [#3645019](https://www.drupal.org/project/vale/issues/3645019): On Drupal 12
+  and later, the text editor plugin takes CKEditor 5's classes from
+  `window.CKEDITOR`, not from `CKEditor5.dll()`, which Drupal 12 deprecates and
+  Drupal 13 removes.
 
 ## 1.1.1 (2026-12-13)
 
