@@ -125,10 +125,10 @@
     const editor = editorOf(element);
     return Boolean(
       editor &&
-        editor.editor === 'ckeditor5' &&
-        editor.editorSettings &&
-        Array.isArray(editor.editorSettings.plugins) &&
-        editor.editorSettings.plugins.includes('valeFindings.ValeFindings'),
+      editor.editor === 'ckeditor5' &&
+      editor.editorSettings &&
+      Array.isArray(editor.editorSettings.plugins) &&
+      editor.editorSettings.plugins.includes('valeFindings.ValeFindings'),
     );
   }
 
