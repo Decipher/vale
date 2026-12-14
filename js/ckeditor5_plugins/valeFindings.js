@@ -8,14 +8,23 @@
  * text area then has a data-vale-findings attribute.
  *
  * It is plain JavaScript, so it needs no build step. It takes the CKEditor 5
- * classes from the DLL that Drupal core ships, as a built plugin does.
+ * classes from the build that Drupal core ships: the UMD bundle on Drupal 12
+ * and later, the DLL on Drupal 10 and 11.
  *
  * The marks are advice. The save still checks every value on the server.
  */
 
 ((Drupal, CKEditor5, ValeText) => {
-  const { Plugin } = CKEditor5.dll('./src/core.js');
-  const { ButtonView } = CKEditor5.dll('./src/ui.js');
+  // Drupal 12 deprecates CKEditor5.dll() and Drupal 13 removes it. Check for
+  // Plugin, not only the global, because the CKEditor 4 module also sets
+  // window.CKEDITOR on Drupal 10.
+  // @see https://www.drupal.org/node/3581531
+  const { Plugin, ButtonView } = window.CKEDITOR?.Plugin
+    ? window.CKEDITOR
+    : {
+        Plugin: CKEditor5.dll('./src/core.js').Plugin,
+        ButtonView: CKEditor5.dll('./src/ui.js').ButtonView,
+      };
 
   // How long typing must pause before the value is linted, in milliseconds.
   const DELAY = 800;
