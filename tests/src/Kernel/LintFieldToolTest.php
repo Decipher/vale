@@ -10,8 +10,8 @@ use Drupal\node\Entity\Node;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\Tests\vale\Traits\ValeContentTrait;
 use Drupal\Tests\vale\Traits\ValeTestTrait;
+use Drupal\tool\ExecutableResult;
 use Drupal\tool\FailureCategory;
-use Drupal\tool\ToolResultInterface;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -72,10 +72,10 @@ class LintFieldToolTest extends KernelTestBase {
    * @param \Drupal\user\UserInterface $account
    *   The account to run as.
    *
-   * @return \Drupal\tool\ToolResultInterface
+   * @return \Drupal\tool\ExecutableResult
    *   The result.
    */
-  protected function lint(array $values, UserInterface $account): ToolResultInterface {
+  protected function lint(array $values, UserInterface $account): ExecutableResult {
     $values += ['entity_type' => 'node', 'bundle' => 'page', 'field_name' => 'field_text'];
     return $this->container->get('tool.runner')->run('vale_lint_field', $values, account: $account)->getResult();
   }
@@ -180,7 +180,7 @@ class LintFieldToolTest extends KernelTestBase {
    * @return array<array{mixed, mixed}>
    *   The rules and levels.
    */
-  protected function rules(ToolResultInterface $result): array {
+  protected function rules(ExecutableResult $result): array {
     return array_map(static fn (array $alert): array => [$alert['rule'], $alert['level']], $result->getContextValues()['alerts']);
   }
 
