@@ -28,6 +28,12 @@ mode a refused publish points at `/data`. Other alerts are in the response's
 and UUID, the field and delta, and the rule, level, message, matched text,
 line and columns. `checked` is false when Vale could not run.
 
+In publish-only mode, a draft's response also lists the alerts in its
+components, such as paragraphs, errors included. A paragraph's alert has the
+paragraph's type, bundle and UUID. Alerts in fields the user cannot view are
+left out, so publishing can still be refused for an error the response did
+not list.
+
 ## Check endpoint
 
 `POST /vale/check` with a JSON body of `entity_type`, `bundle`, `field`,
