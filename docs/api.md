@@ -30,9 +30,9 @@ line and columns. `checked` is false when Vale could not run.
 
 In publish-only mode, a draft's response also lists the alerts in its
 components, such as paragraphs, errors included. A paragraph's alert has the
-paragraph's type, bundle and UUID. So a client that saves each paragraph by
-itself, then the page that holds them, learns from the page's response what
-publishing will refuse.
+paragraph's type, bundle and UUID. Alerts in fields the user cannot view are
+left out, so publishing can still be refused for an error the response did
+not list.
 
 ## Check endpoint
 
