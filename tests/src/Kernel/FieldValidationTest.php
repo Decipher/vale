@@ -388,6 +388,28 @@ class FieldValidationTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a draft collects no findings from a field the user cannot view.
+   *
+   * A draft collects its paragraphs' errors as well as their warnings. Both
+   * are left out when the page's field that holds the paragraph is hidden,
+   * or the paragraph's own field is.
+   */
+  public function testHiddenFieldDraft(): void {
+    $this->config('vale.settings')->set('publish_only', TRUE)->save();
+    $values = fn (): array => ['status' => FALSE, 'field_content' => [Paragraph::create(['type' => 'docs_text', 'field_text' => 'This is very good. We delve.'])]];
+    $collector = $this->container->get('vale.alert_collector');
+    $this->assertSame([], $this->violations($this->page($values())));
+    $this->assertSame(['paragraph.field_text:Demo.Very', 'paragraph.field_text:Demo.Delve'], $this->collected());
+
+    foreach (['node.field_content', 'paragraph.field_text'] as $hidden) {
+      $collector->reset();
+      $this->container->get('state')->set('vale_test_hidden_field', $hidden);
+      $this->assertSame([], $this->violations($this->page($values())));
+      $this->assertSame([], $this->collected(), $hidden);
+    }
+  }
+
+  /**
    * Tests a hidden host field above a nested paragraph saved by itself.
    *
    * Saving the section checks its child from the section down. The page's
@@ -657,7 +679,7 @@ class FieldValidationTest extends KernelTestBase {
 
     $paragraph = Paragraph::create(['type' => 'docs_text', 'field_text' => 'FAKE_CRASH']);
     $this->assertSame([], $this->violations($this->page(['status' => FALSE, 'field_content' => [$paragraph]])));
-    $this->assertSame(['Vale failed with exit code 2: Fake failure.'], $collector->unchecked());
+    $this->assertSame(["Vale failed with exit code 2. The site's log has the detail."], $collector->unchecked());
 
     $collector->reset();
     $paragraph = Paragraph::create(['type' => 'docs_text', 'field_text' => 'Fine.']);

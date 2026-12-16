@@ -289,6 +289,14 @@ class JsonApiValidationTest extends BrowserTestBase {
       ],
     ], $document['meta']['vale']['alerts']);
 
+    // A user who cannot view the page's field that holds the paragraph gets
+    // none of its findings.
+    \Drupal::state()->set('vale_test_hidden_field', 'node.field_content');
+    [$status, $document] = $this->patch($page, ['title' => 'Renamed once more']);
+    $this->assertSame(200, $status);
+    $this->assertSame(['checked' => TRUE, 'alerts' => []], $document['meta']['vale']);
+    \Drupal::state()->delete('vale_test_hidden_field');
+
     // Publishing is still refused.
     [$status, $document] = $this->patch($page, ['status' => TRUE]);
     $this->assertSame(422, $status);
