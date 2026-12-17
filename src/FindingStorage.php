@@ -233,12 +233,13 @@ class FindingStorage {
   /**
    * Gives the stored rows, one at a time.
    *
-   * The filters match as the report's do: the bundle and the level exactly,
-   * and the rule as part of its name. Each row holds the columns the CSV
-   * export writes, and its id.
+   * The filters match as the report's do: the root type, root ID, bundle and
+   * level exactly, and the rule as part of its name. Each row holds the
+   * columns the CSV export writes, and its id.
    *
-   * @param array{root_bundle?: string, level?: string, rule?: string} $filters
-   *   Values to filter on.
+   * @param array<string, string> $filters
+   *   Values to filter on, keyed by root_type, root_id, root_bundle, level or
+   *   rule.
    *
    * @return \Generator<int, array<string, mixed>>
    *   The rows, ordered by root.
@@ -249,7 +250,7 @@ class FindingStorage {
     $last = NULL;
     do {
       $query = $this->database->select(self::TABLE, 'f')->fields('f', self::ROW_COLUMNS);
-      foreach (['root_bundle', 'level'] as $column) {
+      foreach (['root_type', 'root_id', 'root_bundle', 'level'] as $column) {
         if (($filters[$column] ?? '') !== '') {
           $query->condition('f.' . $column, $filters[$column]);
         }

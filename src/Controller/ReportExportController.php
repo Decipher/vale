@@ -14,7 +14,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * Exports the content report as CSV.
  *
- * It takes the same root_bundle, level and rule filters as the report.
+ * It takes the same root_bundle, level and rule filters as the report, and
+ * root_type and root_id for the report of one entity.
  */
 final readonly class ReportExportController implements ContainerInjectionInterface {
 
@@ -65,14 +66,15 @@ final readonly class ReportExportController implements ContainerInjectionInterfa
    * Streams the filtered findings as CSV, a row at a time.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
-   *   The request, with optional root_bundle, level and rule filters.
+   *   The request, with optional root_type, root_id, root_bundle, level and
+   *   rule filters.
    *
    * @return \Symfony\Component\HttpFoundation\StreamedResponse
    *   The CSV file.
    */
   public function export(Request $request): StreamedResponse {
     $filters = [];
-    foreach (['root_bundle', 'level', 'rule'] as $key) {
+    foreach (['root_type', 'root_id', 'root_bundle', 'level', 'rule'] as $key) {
       $value = $request->query->get($key);
       if (is_string($value) && $value !== '' && $value !== 'All') {
         $filters[$key] = $value;

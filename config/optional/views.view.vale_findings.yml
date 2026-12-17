@@ -137,6 +137,19 @@ display:
           field: fid
           plugin_id: standard
           order: ASC
+      arguments:
+        root_type:
+          id: root_type
+          table: vale_finding
+          field: root_type
+          plugin_id: string
+          default_action: ignore
+        root_id:
+          id: root_id
+          table: vale_finding
+          field: root_id
+          plugin_id: string
+          default_action: ignore
       filters:
         root_bundle:
           id: root_bundle
