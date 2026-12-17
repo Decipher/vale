@@ -316,6 +316,68 @@ server is asked while the build loads, and whenever the build cannot check
 a value. See
 [Checking in the browser](docs/browser.md).
 
+### Changing findings and adding field types
+
+After Vale lints a value, Vale fires `Drupal\vale\Event\ValueLintedEvent`
+with the text, the field, and the findings at every level. A subscriber can
+remove, add or change findings. Each save, publish check, report,
+`vale:lint`, JSON:API response, check endpoint call and Vale tool gets the
+changed findings. The field's settings apply after the subscribers. Vale
+caches its own output, not the changed findings. While any module
+subscribes, the browser build is not used, and findings while editing come
+from the server. After you change a subscriber, scan the content again.
+
+This subscriber drops findings in double quotes and flags "TODO":
+
+```php
+namespace Drupal\my_module\EventSubscriber;
+
+use Drupal\vale\Alert;
+use Drupal\vale\Event\ValueLintedEvent;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+
+class QuotesSubscriber implements EventSubscriberInterface {
+
+  public static function getSubscribedEvents(): array {
+    return [ValueLintedEvent::class => 'onValueLinted'];
+  }
+
+  public function onValueLinted(ValueLintedEvent $event): void {
+    $alerts = array_filter(
+      $event->getAlerts(),
+      fn (Alert $alert): bool => !str_contains($event->text, '"' . $alert->match . '"'),
+    );
+    foreach (explode("\n", $event->text) as $index => $line) {
+      if (($column = mb_strpos($line, 'TODO')) !== FALSE) {
+        $alerts[] = new Alert('MyModule.Todo', Alert::ERROR, 'Finish this first.', $index + 1, $column + 1, $column + 4, 'TODO');
+      }
+    }
+    $event->setAlerts($alerts);
+  }
+
+}
+```
+
+Register it in `my_module.services.yml` with the `event_subscriber` tag.
+
+Vale checks the `text`, `text_long`, `text_with_summary`, `string` and
+`string_long` field types. To check another, give its field type definition
+a `vale` key. `properties` lists the item properties that hold text, the
+main one first. `format` names the property that holds the text format, or
+is `NULL` for plain text:
+
+```php
+#[Hook('field_info_alter')]
+public function fieldInfoAlter(array &$info): void {
+  if (isset($info['my_note'])) {
+    $info['my_note']['vale'] = ['properties' => ['note'], 'format' => NULL];
+  }
+}
+```
+
+The field then has the **Prose checks** settings, and Vale checks it as it
+checks the others. Only the main property is checked for now.
+
 ## Documentation
 
 - [Hosting](docs/hosting.md): installing Vale on a host with read-only

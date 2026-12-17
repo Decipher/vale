@@ -1,0 +1,25 @@
+<?php
+
+/**
+ * @file
+ * Hooks for testing how modules extend Vale.
+ *
+ * Drupal 11.1 and later call ValeExtendTestHooks. Drupal 10 calls the
+ * functions marked #[LegacyHook].
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\vale_extend_test\Hook\ValeExtendTestHooks;
+
+/**
+ * Implements hook_field_info_alter().
+ *
+ * @param array<string, array<string, mixed>> $info
+ *   The field type definitions, keyed by field type.
+ */
+#[LegacyHook]
+function vale_extend_test_field_info_alter(array &$info): void {
+  \Drupal::service(ValeExtendTestHooks::class)->fieldInfoAlter($info);
+}
