@@ -109,41 +109,4 @@ class FieldSettingsFormTest extends BrowserTestBase {
     $this->assertSame([], $this->storedSettings());
   }
 
-  /**
-   * Tests a stored rule that Vale no longer loads.
-   */
-  public function testStaleRule(): void {
-    $field = FieldConfig::load('node.page.field_text');
-    $this->assertInstanceOf(FieldConfig::class, $field);
-    $field->setThirdPartySetting('vale', 'enabled', TRUE)
-      ->setThirdPartySetting('vale', 'disabled_rules', ['Demo.Gone', 'Demo.Very'])
-      ->save();
-
-    $this->drupalGet('admin/structure/types/manage/page/fields/node.page.field_text');
-    $this->assertSession()->pageTextContains('Vale no longer loads these rules, so saving removes them: Demo.Gone.');
-    $this->submitForm([], 'edit-submit');
-    $this->assertSame(['Demo.Very'], $this->storedSettings()['disabled_rules']);
-  }
-
-  /**
-   * Tests that the rule settings are kept while Vale is unavailable.
-   */
-  public function testUnavailableKeepsRules(): void {
-    $field = FieldConfig::load('node.page.field_text');
-    $this->assertInstanceOf(FieldConfig::class, $field);
-    $field->setThirdPartySetting('vale', 'enabled', TRUE)
-      ->setThirdPartySetting('vale', 'disabled_rules', ['Demo.Very'])
-      ->setThirdPartySetting('vale', 'level_overrides', [['rule' => 'Demo.Delve', 'level' => 'error']])
-      ->save();
-    $this->setValeSetting('vale_binary', NULL);
-
-    $this->drupalGet('admin/structure/types/manage/page/fields/node.page.field_text');
-    $this->assertSession()->pageTextContains('No rules are loaded, so the rule settings are kept as they are.');
-    $this->submitForm(['third_party_settings[vale][min_level]' => 'error'], 'edit-submit');
-    $stored = $this->storedSettings();
-    $this->assertSame('error', $stored['min_level']);
-    $this->assertSame(['Demo.Very'], $stored['disabled_rules']);
-    $this->assertSame([['rule' => 'Demo.Delve', 'level' => 'error']], $stored['level_overrides']);
-  }
-
 }

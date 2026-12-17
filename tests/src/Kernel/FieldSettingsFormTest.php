@@ -108,14 +108,16 @@ class FieldSettingsFormTest extends KernelTestBase {
     $this->assertTrue($element['rules']['Demo']['#open']);
     $this->assertSame('Demo: 3 rules, 2 changed', (string) $element['rules']['Demo']['#title']);
     $this->assertSame("'…' is an AI tell.", $table['Delve']['rule']['#context']['description']);
-    $this->assertStringContainsString('Demo.Gone', (string) $element['rules']['stale']['#markup']);
+    $this->assertSame('Intensifiers weaken prose.', $table['Very']['rule']['#context']['description']);
+    $this->assertSame('Lint as this name instead of <code>node.page.field_text</code>. Sections in .vale.ini match on it.', (string) $element['profile']['#description']);
+    $this->assertSame('Vale no longer loads these rules, so saving removes them: Demo.Gone.', (string) $element['rules']['stale']['#markup']);
 
     // Vale unavailable: no table, and a note.
     $this->setSetting('vale_binary', NULL);
     $this->container->get('cache.vale')->deleteAll();
     $element = $this->element();
     $this->assertArrayHasKey('unavailable', $element);
-    $this->assertArrayHasKey('none', $element['rules']);
+    $this->assertSame('No rules are loaded, so the rule settings are kept as they are.', (string) $element['rules']['none']['#markup']);
   }
 
   /**
@@ -162,6 +164,21 @@ class FieldSettingsFormTest extends KernelTestBase {
     [, $errors] = $this->submit(['enabled' => 1, 'profile' => '../docs']);
     $this->assertSame(['Use only letters, digits, dots, hyphens and underscores.'], array_values($errors));
 
+    // Saving the form as it was built drops a rule Vale no longer loads.
+    [$value] = $this->submit([
+      'enabled' => 1,
+      'rules' => [
+        'Demo' => [
+          'table' => [
+            'Very' => ['level' => 'off'],
+            'Delve' => ['level' => 'error'],
+            'Really' => ['level' => ''],
+          ],
+        ],
+      ],
+    ]);
+    $this->assertSame(['Demo.Very'], $value['disabled_rules']);
+
     // A level that does not exist falls back to suggestion.
     [$value] = $this->submit(['enabled' => 1, 'min_level' => 'loud']);
     $this->assertSame('suggestion', $value['min_level']);
@@ -178,6 +195,7 @@ class FieldSettingsFormTest extends KernelTestBase {
     $this->setSetting('vale_binary', NULL);
     $this->container->get('cache.vale')->deleteAll();
     [$value] = $this->submit(['enabled' => 1, 'min_level' => 'error']);
+    $this->assertSame('error', $value['min_level']);
     $this->assertSame(['Demo.Very', 'Demo.Gone'], $value['disabled_rules']);
     $this->assertSame([['rule' => 'Demo.Delve', 'level' => 'error']], $value['level_overrides']);
   }

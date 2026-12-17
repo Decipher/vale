@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\vale;
 
+use Drupal\Core\Batch\BatchBuilder;
 use Drupal\Core\StringTranslation\PluralTranslatableMarkup;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
@@ -31,15 +32,13 @@ final class ScanBatch {
    *   The batch definition.
    */
   public static function build(array $bundles): array {
-    $operations = [];
+    $batch = (new BatchBuilder())
+      ->setTitle(new TranslatableMarkup('Checking content with Vale'))
+      ->setFinishCallback([self::class, 'finished']);
     foreach ($bundles as $bundle) {
-      $operations[] = [[self::class, 'scan'], explode(':', $bundle, 2)];
+      $batch->addOperation([self::class, 'scan'], explode(':', $bundle, 2));
     }
-    return [
-      'title' => new TranslatableMarkup('Checking content with Vale'),
-      'operations' => $operations,
-      'finished' => [self::class, 'finished'],
-    ];
+    return $batch->toArray();
   }
 
   /**
