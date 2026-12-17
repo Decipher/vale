@@ -12,6 +12,7 @@
  * - FAKE_CRASH: fails the way Vale fails, with exit code 2.
  * - FAKE_GARBAGE: prints output that is not JSON.
  * - FAKE_KILLED: is killed by a signal, as the out-of-memory killer would.
+ * - FAKE_STRAY: reports the text under a path it was not given.
  * The FAKE_PROBE_FAIL environment variable makes --version and ls-config
  * fail, as a Vale that is out of memory or misconfigured would, and
  * FAKE_PROBE_SLOW makes them sleep past any time limit. The sync command
@@ -20,12 +21,16 @@
  * models when FAKE_SYNC_MODELS_FAIL is set, and is killed by a signal when
  * FAKE_SYNC_KILLED is set.
  *
- * Each lint run appends the --path value to calls.log beside the styles
- * directory, so a test can count runs, and the path with the language it
- * was read in to langs.log. FAKE_VERSION sets the version it reports.
+ * It lints standard input under the --path name, or each file it is given,
+ * keying its output by the path as Vale does. A marker word in any file
+ * acts on the whole run. Each lint run appends a line to calls.log beside
+ * the styles directory, so a test can count runs: the --path value, or the
+ * name of each file, with spaces between. Each text also adds its name with
+ * the language it was read in to langs.log. FAKE_VERSION sets the version
+ * it reports.
  *
  * It reads Lang as Vale 3.27.0 does: the top-level key, unless a section
- * that matches the path sets its own. In French it also flags "très" as an
+ * that matches the path, as it was given, sets its own. In French it also flags "très" as an
  * error (Demo.Tres). Its sync writes a model for each French, German or
  * Spanish language the configuration names, as Vale's sync does, and warns
  * about any other.
@@ -34,15 +39,17 @@
 declare(strict_types=1);
 
 $options = [];
-$command = NULL;
+$arguments = [];
 foreach (array_slice($argv, 1) as $argument) {
   if (preg_match('/^--([A-Za-z-]+)(?:=(.*))?$/s', $argument, $matches)) {
     $options[$matches[1]] = $matches[2] ?? TRUE;
   }
   else {
-    $command = $argument;
+    $arguments[] = $argument;
   }
 }
+// Any other argument is a file to lint.
+$command = in_array($arguments[0] ?? NULL, ['sync', 'ls-config'], TRUE) ? $arguments[0] : NULL;
 
 if (isset($options['version']) || $command === 'ls-config') {
   if (getenv('FAKE_PROBE_FAIL')) {
@@ -137,29 +144,28 @@ if ($command === 'sync') {
   exit(0);
 }
 
-$path = is_string($options['path'] ?? NULL) ? $options['path'] : 'stdin.txt';
-$text = stream_get_contents(STDIN);
-file_put_contents(dirname($styles) . '/calls.log', $path . "\n", FILE_APPEND);
-$language = $top['Lang'] ?? 'en';
-foreach ($sections as $glob => $keys) {
-  if (isset($keys['Lang']) && fnmatch($glob, $path)) {
-    $language = $keys['Lang'];
-  }
+$texts = [];
+foreach ($arguments as $file) {
+  $texts[$file] = (string) file_get_contents($file);
 }
-file_put_contents(dirname($styles) . '/langs.log', $path . ' ' . $language . "\n", FILE_APPEND);
+if ($texts === []) {
+  $texts[is_string($options['path'] ?? NULL) ? $options['path'] : 'stdin.txt'] = stream_get_contents(STDIN);
+}
+file_put_contents(dirname($styles) . '/calls.log', implode(' ', array_map('basename', array_keys($texts))) . "\n", FILE_APPEND);
+$all = implode("\n", $texts);
 
-if (str_contains($text, 'FAKE_TIMEOUT')) {
+if (str_contains($all, 'FAKE_TIMEOUT')) {
   sleep(30);
 }
-if (str_contains($text, 'FAKE_CRASH')) {
-  print json_encode(['Line' => 0, 'Path' => $path, 'Text' => 'Fake failure.', 'Code' => 'E100', 'Span' => 0]);
+if (str_contains($all, 'FAKE_CRASH')) {
+  print json_encode(['Line' => 0, 'Path' => array_key_first($texts), 'Text' => 'Fake failure.', 'Code' => 'E100', 'Span' => 0]);
   exit(2);
 }
-if (str_contains($text, 'FAKE_KILLED')) {
+if (str_contains($all, 'FAKE_KILLED')) {
   exec('kill -KILL ' . getmypid());
   sleep(30);
 }
-if (str_contains($text, 'FAKE_GARBAGE')) {
+if (str_contains($all, 'FAKE_GARBAGE')) {
   print "This is not JSON.\n";
   exit(0);
 }
@@ -170,28 +176,44 @@ $rules = [
   'really' => ['Demo.Really', 'suggestion', "Consider removing '%s'.", '', ''],
   'très' => ['Demo.Tres', 'error', "Avoid '%s'.", '', ''],
 ];
-$words = $language === 'fr' ? 'very|delve|really|très' : 'very|delve|really';
-$alerts = [];
+$output = [];
 $errors = FALSE;
-foreach (explode("\n", $text) as $index => $line) {
-  preg_match_all('/\b(' . $words . ')\b/iu', $line, $found, PREG_OFFSET_CAPTURE);
-  foreach ($found[1] as [$match, $offset]) {
-    [$check, $severity, $message, $description, $link] = $rules[mb_strtolower($match)];
-    $alerts[] = [
-      'Action' => ['Name' => '', 'Params' => NULL],
-      // Vale counts columns in characters, not bytes.
-      'Span' => [mb_strlen(substr($line, 0, $offset)) + 1, mb_strlen(substr($line, 0, $offset)) + mb_strlen($match)],
-      'Check' => $check,
-      'Description' => $description,
-      'Link' => $link,
-      'Message' => sprintf($message, $match),
-      'Severity' => $severity,
-      'Match' => $match,
-      'Line' => $index + 1,
-    ];
-    $errors = $errors || $severity === 'error';
+foreach ($texts as $path => $text) {
+  $language = $top['Lang'] ?? 'en';
+  foreach ($sections as $glob => $keys) {
+    if (isset($keys['Lang']) && fnmatch($glob, $path)) {
+      $language = $keys['Lang'];
+    }
+  }
+  file_put_contents(dirname($styles) . '/langs.log', basename($path) . ' ' . $language . "\n", FILE_APPEND);
+  $words = $language === 'fr' ? 'very|delve|really|très' : 'very|delve|really';
+  $alerts = [];
+  foreach (explode("\n", $text) as $index => $line) {
+    preg_match_all('/\b(' . $words . ')\b/iu', $line, $found, PREG_OFFSET_CAPTURE);
+    foreach ($found[1] as [$match, $offset]) {
+      [$check, $severity, $message, $description, $link] = $rules[mb_strtolower($match)];
+      $alerts[] = [
+        'Action' => ['Name' => '', 'Params' => NULL],
+        // Vale counts columns in characters, not bytes.
+        'Span' => [mb_strlen(substr($line, 0, $offset)) + 1, mb_strlen(substr($line, 0, $offset)) + mb_strlen($match)],
+        'Check' => $check,
+        'Description' => $description,
+        'Link' => $link,
+        'Message' => sprintf($message, $match),
+        'Severity' => $severity,
+        'Match' => $match,
+        'Line' => $index + 1,
+      ];
+      $errors = $errors || $severity === 'error';
+    }
+  }
+  if (str_contains($text, 'FAKE_STRAY')) {
+    $output['stray.txt'] = $alerts;
+  }
+  elseif ($alerts) {
+    $output[$path] = $alerts;
   }
 }
 
-print json_encode($alerts ? [$path => $alerts] : new stdClass(), JSON_PRETTY_PRINT);
+print json_encode($output ?: new stdClass(), JSON_PRETTY_PRINT);
 exit($errors ? 1 : 0);
