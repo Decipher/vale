@@ -23,10 +23,11 @@ use Symfony\Component\Process\Process;
 /**
  * Describes the Vale installation the site points at.
  *
- * The binary and the configuration come only from settings.php, as
- * $settings['vale_binary'] and $settings['vale_config']. Vale rules can run
- * code, so they are never taken from the user interface or from stored
- * configuration.
+ * The binary and the configuration come from settings.php, as
+ * $settings['vale_binary'] and $settings['vale_config']. Without a setting,
+ * each is looked for beside the web root, where vale:install and the docs
+ * put it. Vale rules can run code, so they are never taken from the user
+ * interface or from stored configuration, nor from inside the web root.
  */
 class ValeEnvironment {
 
@@ -41,6 +42,16 @@ class ValeEnvironment {
    * How long a fingerprint or rule catalogue is kept, in seconds.
    */
   protected const ENTRY_LIFETIME = 604800;
+
+  /**
+   * Where the binary is, from beside the web root, unless a setting says.
+   */
+  public const string BINARY_PATH = 'bin/vale';
+
+  /**
+   * Where .vale.ini is, from beside the web root, unless a setting says.
+   */
+  public const string CONFIG_PATH = '.vale.ini';
 
   /**
    * The first Vale version with a browser build.
@@ -110,7 +121,7 @@ class ValeEnvironment {
    *   The path, or NULL when it is not set or not executable.
    */
   public function binary(): ?string {
-    $binary = Settings::get('vale_binary');
+    $binary = $this->path('vale_binary', static::BINARY_PATH);
     return is_string($binary) && is_file($binary) && is_executable($binary) ? $binary : NULL;
   }
 
@@ -121,8 +132,37 @@ class ValeEnvironment {
    *   The path, or NULL when it is not set or cannot be read.
    */
   public function configPath(): ?string {
-    $config = Settings::get('vale_config');
+    $config = $this->path('vale_config', static::CONFIG_PATH);
     return is_string($config) && is_file($config) && is_readable($config) ? $config : NULL;
+  }
+
+  /**
+   * Gives where a file is looked for when its setting is not set.
+   *
+   * @param string $path
+   *   The path from beside the web root, such as static::BINARY_PATH.
+   *
+   * @return string
+   *   The path in the directory that holds the web root. It is never inside
+   *   the web root, as the web server may serve what is there.
+   */
+  public function besideWebRoot(string $path): string {
+    return dirname($this->appRoot) . '/' . $path;
+  }
+
+  /**
+   * Gives the path a setting names, or the one looked for without it.
+   *
+   * @param string $setting
+   *   The setting, such as vale_binary.
+   * @param string $path
+   *   The path from beside the web root, used when the setting is not set.
+   *
+   * @return mixed
+   *   The path, or what the setting holds. FALSE turns the search off.
+   */
+  protected function path(string $setting, string $path): mixed {
+    return Settings::get($setting) ?? $this->besideWebRoot($path);
   }
 
   /**
@@ -132,17 +172,23 @@ class ValeEnvironment {
    *   The reason, or NULL when Vale can be run.
    */
   public function unavailableReason(): ?string {
-    if (!is_string(Settings::get('vale_binary'))) {
-      return (string) $this->t("The Vale binary is not set. Set \$settings['vale_binary'] in settings.php.");
-    }
     if ($this->binary() === NULL) {
-      return (string) $this->t('The Vale binary set in settings.php does not exist or is not executable.');
-    }
-    if (!is_string(Settings::get('vale_config'))) {
-      return (string) $this->t("The Vale configuration is not set. Set \$settings['vale_config'] in settings.php.");
+      $binary = Settings::get('vale_binary');
+      if ($binary === NULL) {
+        return (string) $this->t("The Vale binary is not set, and @path does not exist or is not executable. Run vale:install to put it there, or set \$settings['vale_binary'] in settings.php.", ['@path' => $this->besideWebRoot(static::BINARY_PATH)]);
+      }
+      return (string) (is_string($binary)
+        ? $this->t('The Vale binary set in settings.php does not exist or is not executable.')
+        : $this->t("The Vale binary is not set. Set \$settings['vale_binary'] in settings.php."));
     }
     if ($this->configPath() === NULL) {
-      return (string) $this->t('The Vale configuration set in settings.php does not exist or cannot be read.');
+      $config = Settings::get('vale_config');
+      if ($config === NULL) {
+        return (string) $this->t("The Vale configuration is not set, and @path does not exist or cannot be read. Add a .vale.ini there, or set \$settings['vale_config'] in settings.php.", ['@path' => $this->besideWebRoot(static::CONFIG_PATH)]);
+      }
+      return (string) (is_string($config)
+        ? $this->t('The Vale configuration set in settings.php does not exist or cannot be read.')
+        : $this->t("The Vale configuration is not set. Set \$settings['vale_config'] in settings.php."));
     }
     return NULL;
   }
@@ -816,7 +862,9 @@ class ValeEnvironment {
       : $this->t('Content is saved without being checked.');
     $reason = $this->unavailableReason();
     if ($reason === NULL && $this->version() === NULL) {
-      $reason = (string) $this->t('The binary set in settings.php did not report a Vale version.');
+      $reason = (string) (Settings::get('vale_binary') === NULL
+        ? $this->t('The binary at @binary, beside the web root, did not report a Vale version.', ['@binary' => $this->binary()])
+        : $this->t('The binary set in settings.php did not report a Vale version.'));
     }
     if ($reason !== NULL) {
       return [
@@ -825,15 +873,27 @@ class ValeEnvironment {
         'description' => $reason . ' ' . $effect,
       ];
     }
-    return [
-      'available' => TRUE,
-      'value' => (string) $this->version(),
-      'description' => (string) $this->formatPlural(
+    $parts = [
+      $this->formatPlural(
         count($this->rules()),
         'Using @binary with @config. Its styles hold 1 rule.',
         'Using @binary with @config. Its styles hold @count rules.',
         ['@binary' => $this->binary(), '@config' => $this->configPath()],
       ),
+    ];
+    // Say which files were found without a setting, so that is no surprise.
+    foreach (['vale_binary' => $this->binary(), 'vale_config' => $this->configPath()] as $setting => $path) {
+      if (Settings::get($setting) === NULL) {
+        $parts[] = $this->t("\$settings['@setting'] is not set, so it uses @path, beside the web root.", [
+          '@setting' => $setting,
+          '@path' => $path,
+        ]);
+      }
+    }
+    return [
+      'available' => TRUE,
+      'value' => (string) $this->version(),
+      'description' => implode(' ', array_map(strval(...), $parts)),
     ];
   }
 

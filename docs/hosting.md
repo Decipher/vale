@@ -7,8 +7,9 @@ Upsun.
 Vale has to be on every web server, and anywhere `dr` or Drush is used,
 such as cron and SSH. Most hosts make the code read-only once it is
 deployed, and give each server the same copy. So keep Vale, `.vale.ini` and
-the styles in the codebase, and install them before the code is deployed. The `settings.php` lines in step 4 of the
-[installation](../README.md#installation) then work on every server.
+the styles in the codebase, and install them before the code is deployed. With
+`bin/vale` and `.vale.ini` beside the web root, every server finds them with
+no setting, as step 4 of the [installation](../README.md#installation) says.
 
 Vale 3.27.0 and later is a static Linux binary, so it doesn't need
 other libraries, on Alpine too. Some earlier releases, such as 3.24.0, need glibc
