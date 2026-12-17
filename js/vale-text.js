@@ -6,7 +6,7 @@
  * positions.ts and lib/text/remap.ts of the Vale browser extension,
  * https://github.com/vale-cli/vale-web, at commit
  * 4a0732a0cc8044e996936b638896b8261d9e6579. Changed to plain JavaScript.
- * htmlText() and align() are this module's own.
+ * sentenceOf(), htmlText() and align() are this module's own.
  *
  * MIT License
  *
@@ -364,6 +364,43 @@
         return null;
       }
       return [base + start, base + end];
+    },
+
+    /**
+     * Gives the sentence around a span of a text.
+     *
+     * The rule is that of SentenceContext on the server: a sentence ends at
+     * ".", "!" or "?" followed by white space, and never crosses a line.
+     *
+     * @param {string} text
+     *   The text.
+     * @param {number} start
+     *   The start of the span.
+     * @param {number} end
+     *   The end of the span, excluded.
+     *
+     * @return {Array<number>}
+     *   The start and end of the sentence, with the end excluded and the
+     *   white space around it left out.
+     */
+    sentenceOf(text, start, end) {
+      const ends = (index) =>
+        /[.!?]/.test(text[index] || '') && /\s/.test(text[index + 1] || '');
+      let from = Math.max(0, Math.min(text.length, start));
+      let to = Math.max(from, Math.min(text.length, end));
+      while (from > 0 && text[from - 1] !== '\n' && !ends(from - 1)) {
+        from -= 1;
+      }
+      while (to < text.length && text[to] !== '\n' && !ends(to - 1)) {
+        to += 1;
+      }
+      while (from < to && /\s/.test(text[from])) {
+        from += 1;
+      }
+      while (to > from && /\s/.test(text[to - 1])) {
+        to -= 1;
+      }
+      return [from, to];
     },
 
     /**

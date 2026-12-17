@@ -33,6 +33,15 @@ and this project adheres to
   keeps the rest. It leaves alone the answer to a request that offers Vale's
   tools, such as the Vale assistant.
   Only `vale_ai` needs the AI module, 1.5 or later.
+- [#21](https://github.com/Decipher/vale/issues/21): With `vale_ai`, each
+  finding an author sees while editing has a **Suggest a rewrite** button.
+  It sends the finding's sentence to the site's default chat model, and the
+  author uses the rewrite or dismisses it. In CKEditor 5 the rewrite keeps
+  links and bold text, and Ctrl+. moves the focus to the card's buttons. It
+  needs the new **Get AI rewrites for Vale findings** permission, and each
+  author gets 20 rewrites a minute.
+- Another module can add actions to a finding's card and row, through
+  `Drupal.vale.actions`.
 
 ### Changed
 

@@ -86,6 +86,23 @@ class FieldLinter {
   }
 
   /**
+   * Gives the Vale extension a value of a field is read as.
+   *
+   * @param \Drupal\Core\Field\FieldDefinitionInterface $field
+   *   The field.
+   * @param string|null $format
+   *   The text format, or NULL for a field without one.
+   * @param bool $plain
+   *   Whether the text is plain text, whatever the field type.
+   *
+   * @return string
+   *   The extension, such as "html", "md" or "txt".
+   */
+  public function extension(FieldDefinitionInterface $field, ?string $format, bool $plain = FALSE): string {
+    return $plain || in_array($field->getType(), self::PLAIN_TYPES, TRUE) ? 'txt' : $this->runner->extensionForFormat($format);
+  }
+
+  /**
    * Lints text with a field's settings already read.
    *
    * @param \Drupal\vale\FieldSettings $settings
@@ -107,7 +124,7 @@ class FieldLinter {
    *   The result.
    */
   protected function lintWith(FieldSettings $settings, FieldDefinitionInterface $field, string $text, ?string $format, bool $store = TRUE, bool $plain = FALSE, ?string $langcode = NULL): LintResult {
-    $extension = $plain || in_array($field->getType(), self::PLAIN_TYPES, TRUE) ? 'txt' : $this->runner->extensionForFormat($format);
+    $extension = $this->extension($field, $format, $plain);
     $name = $settings->name($field);
     $key = hash('sha256', $name . "\0" . $extension . "\0" . $langcode . "\0" . $text);
     $result = $this->failed[$key] ?? $this->runner->lint($text, $extension, $name, $store, $langcode);

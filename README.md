@@ -56,6 +56,8 @@ Submit bug reports and feature suggestions, or track changes in the
   with the optional Vale tools submodule.
 - Checks the answers of the AI module's models, as a guardrail that rewrites
   or stops them, with the optional Vale AI submodule.
+- Offers an AI rewrite of the sentence a finding is in, which the author
+  uses or dismisses, with the optional Vale AI submodule.
 
 ## Requirements
 
@@ -82,8 +84,9 @@ None are required. These are supported when they are installed:
   Drupal 10.5 or later: the Vale tools submodule offers Vale to AI agents and
   MCP clients. See [Tools for AI agents and MCP clients](docs/tools.md).
 - [AI](https://www.drupal.org/project/ai) 1.5 or later: the Vale AI submodule
-  checks AI answers as a guardrail. See
-  [A guardrail for AI responses](docs/guardrail.md).
+  checks AI answers as a guardrail, and offers AI rewrites while editing.
+  See [A guardrail for AI responses](docs/guardrail.md) and
+  [Findings while editing](docs/editing.md#ai-rewrites).
 
 ## Installation
 
@@ -310,6 +313,12 @@ save still checks every value on the server. See
 [Findings while editing](docs/editing.md).
 
 ![A text area with its three findings listed in a table under it](docs/screenshots/field-findings.png)
+
+With the Vale AI submodule, each finding has a **Suggest a rewrite** button.
+It sends the finding's sentence to the site's chat model, and the author
+uses the rewrite or dismisses it. The author needs the **Get AI rewrites for
+Vale findings** permission. See
+[AI rewrites](docs/editing.md#ai-rewrites).
 
 With Vale's browser build installed, the checks run in the browser. The
 server is asked while the build loads, and whenever the build cannot check
