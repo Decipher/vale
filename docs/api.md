@@ -22,11 +22,14 @@ A write with an error is refused with a 422 that points at the field:
 }
 ```
 
-All the errors in one value are in one entry, a line each. In publish-only
-mode a refused publish points at `/data`. Other alerts are in the response's
-`meta.vale`, as `{checked, alerts}`. Each alert has the entity's type, bundle
-and UUID, the field and delta, and the rule, level, message, matched text,
-line and columns. `checked` is false when Vale could not run.
+All the errors in one value are in one entry, a line each. An error in the
+summary of a text field with a summary points at the summary, such as
+`/data/attributes/body/summary`, and its detail names `Body > Summary`. In
+publish-only mode a refused publish points at `/data`. Other alerts are in
+the response's `meta.vale`, as `{checked, alerts}`. Each alert has the
+entity's type, bundle and UUID, the field and delta, and the rule, level,
+message, matched text, line and columns. An alert in a summary has the field
+and delta of its value. `checked` is false when Vale could not run.
 
 ## Check endpoint
 

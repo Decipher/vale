@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\vale;
 
 use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 
 /**
  * One finding in stored content, with where it is.
@@ -41,7 +42,8 @@ final readonly class Finding {
    *   For a value in a Canvas component tree, the UUID of its component
    *   instance. Otherwise an empty string.
    * @param string $prop
-   *   For a value in a Canvas component tree, the prop that holds it.
+   *   For a value in a Canvas component tree, the prop that holds it. For
+   *   the summary of a text field with a summary, ValueResult::SUMMARY.
    *   Otherwise an empty string.
    * @param string $componentLabel
    *   For a value in a Canvas component tree, the component instance's
@@ -97,16 +99,33 @@ final readonly class Finding {
   }
 
   /**
-   * Names the field, with the component and prop for a component tree.
+   * Names the field, with the part of it the finding is in.
    *
    * @param string $field
    *   The field's label or name.
    *
    * @return string
-   *   Such as "Components > Hero > heading", or the field alone.
+   *   Such as "Components > Hero > heading" or "Body > Summary", or the
+   *   field alone.
    */
   public function place(string $field): string {
+    if ($this->isSummary()) {
+      return $field . ' > ' . new TranslatableMarkup('Summary');
+    }
     return $this->component === '' ? $field : implode(' > ', [$field, $this->componentLabel, $this->prop]);
+  }
+
+  /**
+   * Says whether the finding is in the summary of a text field.
+   *
+   * A finding stored before summaries were checked has no prop, so it is in
+   * the value.
+   *
+   * @return bool
+   *   TRUE for a summary.
+   */
+  public function isSummary(): bool {
+    return $this->component === '' && $this->prop === ValueResult::SUMMARY;
   }
 
   /**

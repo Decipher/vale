@@ -564,21 +564,22 @@ class ContentWalker {
       $values = $translation && !$definition->isTranslatable() ? [] : $this->fieldLinter->lintValues($items);
       foreach ($values as $located) {
         $result = $located->result;
-        $in_tree = $located->component !== '';
+        $place = $located->place();
         // A Canvas component instance belongs to the entity whose tree holds
         // it, as a paragraph belongs to its host. Its label names the
         // component and prop, as a paragraph's names the field that holds it,
-        // so the report shows where the text is.
+        // so the report shows where the text is. A summary is named the same
+        // way.
         $finding = static fn (?Alert $alert, string $reason = ''): Finding => new Finding(
           $entity->getEntityTypeId(),
           (string) $entity->id(),
-          $in_tree ? implode(' > ', [$label, $definition->getLabel(), $located->componentLabel, $located->prop]) : $label,
+          $place !== '' ? implode(' > ', [$label, $definition->getLabel(), $place]) : $label,
           $entity->bundle(),
           $name,
           $located->delta,
           $alert,
           $reason,
-          $in_tree ? ($host ?? Finding::describe($entity)) : $host,
+          $place !== '' ? ($host ?? Finding::describe($entity)) : $host,
           $langcode,
           $located->component,
           $located->prop,

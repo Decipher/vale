@@ -93,8 +93,9 @@
      * Gives the form element that holds a value's text format.
      *
      * The format is named as the value is, with "format" for "value". A
-     * theme may leave out the wrapper core puts around both, so the name is
-     * tried first.
+     * summary is saved in the format of its value, so the same goes for
+     * "summary". A theme may leave out the wrapper core puts around them, so
+     * the name is tried first.
      *
      * @param {HTMLElement} element
      *   The text area or text field that holds the value.
@@ -105,8 +106,10 @@
     formatElement(element) {
       const name = element.name || '';
       const named =
-        element.form && /\[value\]$/.test(name)
-          ? element.form.elements[name.replace(/\[value\]$/, '[format]')]
+        element.form && /\[(value|summary)\]$/.test(name)
+          ? element.form.elements[
+              name.replace(/\[(value|summary)\]$/, '[format]')
+            ]
           : null;
       if (named && named.tagName) {
         return named;
