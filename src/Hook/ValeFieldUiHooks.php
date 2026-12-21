@@ -167,12 +167,13 @@ class ValeFieldUiHooks {
 
     // Choices for a style with no rules loaded, such as one not synced yet,
     // are kept. Choices for rules that a loaded style no longer has are
-    // removed.
+    // removed. A style name holds no dot, so the keys of these notes cannot
+    // replace a style's table.
     $unknown = $settings->unknownRules($rules);
     $kept = array_values(array_filter($unknown, static::styleNotLoaded(array_keys($rules))));
     $stale = array_values(array_diff($unknown, $kept));
     if ($kept) {
-      $element['kept'] = [
+      $element['note.kept'] = [
         '#type' => 'item',
         '#title' => $this->t('Style not loaded'),
         '#markup' => $this->t('Vale loads no rules from the styles of these rules, so saving keeps them: @rules.', [
@@ -181,7 +182,7 @@ class ValeFieldUiHooks {
       ];
     }
     if ($stale) {
-      $element['stale'] = [
+      $element['note.stale'] = [
         '#type' => 'item',
         '#title' => $this->t('No longer loaded'),
         '#markup' => $this->t('Vale no longer loads these rules, so saving removes them: @rules.', [
