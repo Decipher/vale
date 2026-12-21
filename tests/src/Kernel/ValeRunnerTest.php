@@ -378,12 +378,14 @@ class ValeRunnerTest extends KernelTestBase {
     // Symfony's Process passes $_ENV on to Vale.
     $_ENV['FAKE_PROBE_FAIL'] = '1';
     try {
-      $this->assertSame([], $this->freshEnvironment()->rules());
+      $failed = $this->freshEnvironment()->rules();
     }
     finally {
       unset($_ENV['FAKE_PROBE_FAIL']);
     }
-    $this->assertSame(['Vale.Repetition', 'Vale.Spelling'], array_keys($this->freshEnvironment()->rules()));
+    $this->assertSame([], $failed);
+    $recovered = $this->freshEnvironment()->rules();
+    $this->assertSame(['Vale.Repetition', 'Vale.Spelling'], array_keys($recovered));
   }
 
   /**
