@@ -39,6 +39,9 @@ class ValeEnvironment {
   /**
    * The rules that are part of Vale itself, which all report as errors.
    *
+   * Vale cannot list these, so they are kept here. A rule Vale adds later is
+   * still listed when the configuration names it, but without a description.
+   *
    * @var array<string, array{level: string, message: string, description: string, link: string}>
    */
   protected const BUILT_IN = [
@@ -252,10 +255,17 @@ class ValeEnvironment {
    *
    * Vale's own style, "Vale", has no rule files. Each section is checked on
    * its own, and so are files no section matches. A section's BasedOnStyles
-   * replaces the global one, and a rule it sets by name wins over the global
-   * setting. A rule runs where it is set to YES, or where the style is used
-   * and the rule is not set to NO. Vale.Terms and Vale.Avoid check nothing
-   * without a vocabulary, so they need one.
+   * replaces the global one, and a setting it makes by name wins over the
+   * global one. In a section, a rule's own YES or NO decides. Without one,
+   * "Vale = YES" or "Vale = NO" decides, and without that, BasedOnStyles
+   * does. Vale.Terms and Vale.Avoid check nothing without a vocabulary, so
+   * they need one. A Vale rule this module does not know about is found only
+   * when the configuration names it.
+   *
+   * A file that matches two sections takes the settings of both. That is not
+   * worked out here, so a rule one section runs is listed even when another
+   * section turns it off for the same files. Listing a rule that never runs
+   * is harmless, but leaving out one that does would hide it.
    *
    * @param array<mixed> $listing
    *   The decoded output of "vale ls-config".
@@ -276,15 +286,19 @@ class ValeEnvironment {
         (is_array($section_checks[$section] ?? NULL) ? $section_checks[$section] : []) + $global_checks,
       ];
     }
+    // The known rules, and any other Vale rule the configuration names.
+    $names = array_keys(static::BUILT_IN);
+    foreach ($scopes as [, $checks]) {
+      $names = array_merge($names, preg_grep('/^Vale\.\w+$/', array_keys($checks)) ?: []);
+    }
     $vocabulary = !empty($listing['Vocab']);
     $rules = [];
-    foreach (array_keys(static::BUILT_IN) as $rule) {
+    foreach (array_unique($names) as $rule) {
       if (!$vocabulary && in_array($rule, ['Vale.Terms', 'Vale.Avoid'], TRUE)) {
         continue;
       }
       foreach ($scopes as [$styles, $checks]) {
-        $set = $checks[$rule] ?? NULL;
-        if ($set === TRUE || ($set === NULL && in_array('Vale', $styles, TRUE))) {
+        if (($checks[$rule] ?? $checks['Vale'] ?? in_array('Vale', $styles, TRUE)) === TRUE) {
           $rules[] = $rule;
           break;
         }
@@ -407,7 +421,12 @@ class ValeEnvironment {
       }
     }
     foreach ($listing['builtin'] ?? [] as $rule) {
-      $rules[$rule] ??= static::BUILT_IN[$rule];
+      $rules[$rule] ??= static::BUILT_IN[$rule] ?? [
+        'level' => Alert::ERROR,
+        'message' => '',
+        'description' => '',
+        'link' => '',
+      ];
     }
     ksort($rules);
     // Without a listing the rules are not known. That is not cached, so the

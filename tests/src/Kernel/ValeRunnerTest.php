@@ -361,6 +361,24 @@ class ValeRunnerTest extends KernelTestBase {
     // A rule set to NO in one section is listed when another runs it.
     file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\n\n[*.txt]\nBasedOnStyles = Vale\nVale.Spelling = NO\n\n[*.md]\nBasedOnStyles = Vale\n");
     $this->assertSame(['Vale.Repetition', 'Vale.Spelling'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // "Vale = NO" turns the style off, even in a section based on it.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale = NO\n\n[*.md]\nBasedOnStyles = Vale\n");
+    $this->assertSame([], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // A rule's own YES wins over "Vale = NO".
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Vale, Demo\nVale = NO\nVale.Spelling = YES\n");
+    $this->assertSame(['Vale.Spelling'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // "Vale = YES" turns the style on without BasedOnStyles.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale = YES\n");
+    $this->assertSame(['Vale.Repetition', 'Vale.Spelling'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // A Vale rule this module does not know is listed when it is named.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale.Future = YES\nVale.Past = NO\n");
+    $rules = $this->freshEnvironment()->rules();
+    $this->assertSame(['Vale.Future'], array_values(preg_grep('/^Vale\\./', array_keys($rules)) ?: []));
+    $this->assertSame(['level' => Alert::ERROR, 'message' => '', 'description' => '', 'link' => ''], $rules['Vale.Future']);
   }
 
   /**
