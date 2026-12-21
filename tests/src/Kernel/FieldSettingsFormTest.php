@@ -13,6 +13,7 @@ use Drupal\Tests\vale\Traits\ValeTestTrait;
 use Drupal\vale\Hook\ValeFieldUiHooks;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Tests the Prose checks element on the field edit form.
@@ -144,6 +145,35 @@ class FieldSettingsFormTest extends KernelTestBase {
     $this->assertSame([], $errors);
     $this->assertSame(['Vale.Spelling'], $value['disabled_rules']);
     $this->assertSame([['rule' => 'Vale.Repetition', 'level' => 'warning']], $value['level_overrides']);
+  }
+
+  /**
+   * Tests that the choices for a style that is not loaded are kept.
+   *
+   * Vale's own rules still load when a style is not synced yet, so the form
+   * has rules to show while that style's rules are missing.
+   */
+  public function testStyleNotLoaded(): void {
+    (new Filesystem())->remove($this->valeDirectory . '/styles/Demo');
+    file_put_contents($this->valeDirectory . '/.vale.ini', "StylesPath = styles\n\n[*]\nBasedOnStyles = Vale, Demo\n");
+    $this->container->get('cache.vale')->deleteAll();
+
+    $element = $this->element();
+    $this->assertArrayHasKey('Vale', $element['rules']);
+    $this->assertArrayNotHasKey('Demo', $element['rules']);
+    $this->assertArrayNotHasKey('stale', $element['rules']);
+    $this->assertSame('Vale loads no rules from the styles of these rules, so saving keeps them: Demo.Very, Demo.Gone, Demo.Delve.', (string) $element['rules']['kept']['#markup']);
+
+    // Saving keeps the Demo choices next to the Vale ones.
+    [$value, $errors] = $this->submit([
+      'enabled' => 1,
+      'min_level' => 'suggestion',
+      'profile' => '',
+      'rules' => ['Vale' => ['table' => ['Spelling' => ['level' => 'off'], 'Repetition' => ['level' => '']]]],
+    ], $element);
+    $this->assertSame([], $errors);
+    $this->assertSame(['Demo.Very', 'Demo.Gone', 'Vale.Spelling'], $value['disabled_rules']);
+    $this->assertSame([['rule' => 'Demo.Delve', 'level' => 'error']], $value['level_overrides']);
   }
 
   /**
