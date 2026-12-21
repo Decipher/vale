@@ -39,8 +39,9 @@ class ValeEnvironment {
   /**
    * The rules that are part of Vale itself, which all report as errors.
    *
-   * Vale cannot list these, so they are kept here. A rule Vale adds later is
-   * still listed when the configuration names it, but without a description.
+   * Vale has no command that lists these, so they are listed here. A rule
+   * Vale adds later is still listed when the configuration names it, but
+   * without a description.
    *
    * @var array<string, array{level: string, message: string, description: string, link: string}>
    */
@@ -213,11 +214,11 @@ class ValeEnvironment {
   }
 
   /**
-   * Gives what "vale ls-config" says about the configuration.
+   * Gives the styles directories and built-in rules "vale ls-config" reports.
    *
    * @return array{paths: string[], builtin: string[]}|null
    *   The styles directories that exist and the built-in rules the
-   *   configuration can run, or NULL when Vale could not say.
+   *   configuration can run, or NULL when the listing fails.
    */
   protected function listing(): ?array {
     $config = $this->configPath();
@@ -254,18 +255,22 @@ class ValeEnvironment {
    * Finds the built-in rules a configuration can run.
    *
    * Vale's own style, "Vale", has no rule files. Each section is checked on
-   * its own, and so are files no section matches. The first of these that is
-   * set decides: the section's YES or NO for the rule, the section's
-   * "Vale = YES" or "Vale = NO", the same two in the global settings, and
-   * then BasedOnStyles. A section's BasedOnStyles replaces the global one.
-   * Vale.Terms and Vale.Avoid check nothing without a vocabulary, so they
-   * need one. A Vale rule this module does not know about is found only when
-   * the configuration names it.
+   * its own, as are files that match no section. For each rule, this method
+   * uses the first setting it finds, in this order:
+   * - The section's YES or NO for the rule.
+   * - The section's "Vale = YES" or "Vale = NO".
+   * - The same two in the global settings.
+   * - BasedOnStyles, where a section's list replaces the global one.
    *
-   * A file that matches two sections takes the settings of both. That is not
-   * worked out here, so a rule one section runs is listed even when another
-   * section turns it off for the same files. Listing a rule that never runs
-   * is harmless, but leaving out one that does would hide it.
+   * Vale.Terms and Vale.Avoid need a vocabulary to check anything. A Vale
+   * rule missing from BUILT_IN is listed only when the configuration names
+   * it.
+   *
+   * A file that matches two sections takes the settings of both. This method
+   * does not combine them, so a rule that one section runs is listed even
+   * when another section turns it off for the same files. Listing a rule that
+   * never runs is the lesser error: leaving out a rule that runs would hide
+   * it from the field form.
    *
    * @param array<mixed> $listing
    *   The decoded output of "vale ls-config".
@@ -379,7 +384,7 @@ class ValeEnvironment {
   }
 
   /**
-   * Gives every rule the styles directories hold, and Vale's own rules.
+   * Gives the rules in the styles directories, and the built-in rules.
    *
    * A rule is a YAML file at <styles>/<Style>/<Rule>.yml, named
    * "<Style>.<Rule>". The "config" directory holds vocabularies and
@@ -429,8 +434,8 @@ class ValeEnvironment {
       ];
     }
     ksort($rules);
-    // Without a listing the rules are not known. That is not cached, so the
-    // rules come back once Vale answers.
+    // Without a listing, the built-in rules are unknown. The result is not
+    // cached, and the next request runs the listing again.
     if ($listing === NULL) {
       return $rules;
     }

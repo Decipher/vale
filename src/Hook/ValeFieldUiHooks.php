@@ -165,8 +165,9 @@ class ValeFieldUiHooks {
       ];
     }
 
-    // A rule from a style with no rules loaded, such as one not synced yet,
-    // is kept. A rule a loaded style no longer has is removed.
+    // Choices for a style with no rules loaded, such as one not synced yet,
+    // are kept. Choices for rules that a loaded style no longer has are
+    // removed.
     $unknown = $settings->unknownRules($rules);
     $kept = array_values(array_filter($unknown, static::styleNotLoaded(array_keys($rules))));
     $stale = array_values(array_diff($unknown, $kept));
@@ -213,9 +214,9 @@ class ValeFieldUiHooks {
       $form_state->setError($element['profile'], new TranslatableMarkup('Use only letters, digits, dots, hyphens and underscores.'));
     }
 
-    // Each loaded rule has one select. A rule from a style with no rules
-    // loaded has none, so its stored choice is kept. With no rules loaded at
-    // all, every stored choice is kept.
+    // Each loaded rule has one select. A stored choice for a style with no
+    // rules loaded has no select, and is kept as it is. With no rules loaded,
+    // that applies to every stored choice.
     $stored = FieldSettings::fromArray($element['#vale_stored']);
     $not_loaded = static::styleNotLoaded($element['#vale_rules']);
     $disabled = array_values(array_filter($stored->disabledRules, $not_loaded));
@@ -246,7 +247,7 @@ class ValeFieldUiHooks {
    * Builds a check for rules whose style has no rules loaded.
    *
    * @param string[] $loaded
-   *   The names of the rules Vale loads.
+   *   The rule names Vale loads, each starting with its style.
    *
    * @return \Closure(string): bool
    *   Returns TRUE for a rule name whose style is not loaded.
