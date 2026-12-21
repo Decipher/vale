@@ -370,6 +370,14 @@ class ValeRunnerTest extends KernelTestBase {
     file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Vale, Demo\nVale = NO\nVale.Spelling = YES\n");
     $this->assertSame(['Vale.Spelling'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
 
+    // A section's "Vale = YES" wins over a global NO for the rule.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale.Spelling = NO\n\n[*.md]\nVale = YES\n");
+    $this->assertSame(['Vale.Repetition', 'Vale.Spelling'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // A global NO for the rule wins over a section's BasedOnStyles.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale.Spelling = NO\n\n[*.md]\nBasedOnStyles = Vale\n");
+    $this->assertSame(['Vale.Repetition'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
     // "Vale = YES" turns the style on without BasedOnStyles.
     file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale = YES\n");
     $this->assertSame(['Vale.Repetition', 'Vale.Spelling'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));

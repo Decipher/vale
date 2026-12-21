@@ -254,13 +254,13 @@ class ValeEnvironment {
    * Finds the built-in rules a configuration can run.
    *
    * Vale's own style, "Vale", has no rule files. Each section is checked on
-   * its own, and so are files no section matches. A section's BasedOnStyles
-   * replaces the global one, and a setting it makes by name wins over the
-   * global one. In a section, a rule's own YES or NO decides. Without one,
-   * "Vale = YES" or "Vale = NO" decides, and without that, BasedOnStyles
-   * does. Vale.Terms and Vale.Avoid check nothing without a vocabulary, so
-   * they need one. A Vale rule this module does not know about is found only
-   * when the configuration names it.
+   * its own, and so are files no section matches. The first of these that is
+   * set decides: the section's YES or NO for the rule, the section's
+   * "Vale = YES" or "Vale = NO", the same two in the global settings, and
+   * then BasedOnStyles. A section's BasedOnStyles replaces the global one.
+   * Vale.Terms and Vale.Avoid check nothing without a vocabulary, so they
+   * need one. A Vale rule this module does not know about is found only when
+   * the configuration names it.
    *
    * A file that matches two sections takes the settings of both. That is not
    * worked out here, so a rule one section runs is listed even when another
@@ -279,15 +279,15 @@ class ValeEnvironment {
     $section_styles = is_array($listing['SBaseStyles'] ?? NULL) ? $listing['SBaseStyles'] : [];
     $section_checks = is_array($listing['SChecks'] ?? NULL) ? $listing['SChecks'] : [];
     // Files no section matches use the global settings alone.
-    $scopes = [[$global_styles, $global_checks]];
+    $scopes = [[$global_styles, []]];
     foreach (array_unique(array_merge(array_keys($section_styles), array_keys($section_checks))) as $section) {
       $scopes[] = [
         is_array($section_styles[$section] ?? NULL) ? $section_styles[$section] : $global_styles,
-        (is_array($section_checks[$section] ?? NULL) ? $section_checks[$section] : []) + $global_checks,
+        is_array($section_checks[$section] ?? NULL) ? $section_checks[$section] : [],
       ];
     }
     // The known rules, and any other Vale rule the configuration names.
-    $names = array_keys(static::BUILT_IN);
+    $names = array_merge(array_keys(static::BUILT_IN), preg_grep('/^Vale\.\w+$/', array_keys($global_checks)) ?: []);
     foreach ($scopes as [, $checks]) {
       $names = array_merge($names, preg_grep('/^Vale\.\w+$/', array_keys($checks)) ?: []);
     }
@@ -298,7 +298,7 @@ class ValeEnvironment {
         continue;
       }
       foreach ($scopes as [$styles, $checks]) {
-        if (($checks[$rule] ?? $checks['Vale'] ?? in_array('Vale', $styles, TRUE)) === TRUE) {
+        if (($checks[$rule] ?? $checks['Vale'] ?? $global_checks[$rule] ?? $global_checks['Vale'] ?? in_array('Vale', $styles, TRUE)) === TRUE) {
           $rules[] = $rule;
           break;
         }
