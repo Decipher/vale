@@ -15,6 +15,7 @@ use Drupal\vale\ValeRunner;
 use Drupal\vale\ValeRunnerInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Tests running Vale and reading its results.
@@ -352,6 +353,37 @@ class ValeRunnerTest extends KernelTestBase {
     // A rule turned on by name is listed without the style.
     file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale.Repetition = YES\nVale.Spelling = NO\n");
     $this->assertSame(['Vale.Repetition'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // A rule set to NO is not listed, even where the style is used.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Vale, Demo\nVale.Spelling = NO\n");
+    $this->assertSame(['Vale.Repetition'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // A rule set to NO in one section is listed when another runs it.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\n\n[*.txt]\nBasedOnStyles = Vale\nVale.Spelling = NO\n\n[*.md]\nBasedOnStyles = Vale\n");
+    $this->assertSame(['Vale.Repetition', 'Vale.Spelling'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+  }
+
+  /**
+   * Tests that rules built while Vale cannot list them are not cached.
+   */
+  public function testRulesNotCachedWithoutListing(): void {
+    // Only built-in rules and no style files, so the fingerprint is the same
+    // whether the listing fails or not.
+    (new Filesystem())->remove($this->valeDirectory . '/styles');
+    file_put_contents($this->valeDirectory . '/.vale.ini', "[*]\nBasedOnStyles = Vale\n");
+    $this->container->get('cache.vale')->deleteAll();
+    $environment = $this->freshEnvironment();
+    // The version is cached before the listing fails.
+    $environment->version();
+    // Symfony's Process passes $_ENV on to Vale.
+    $_ENV['FAKE_PROBE_FAIL'] = '1';
+    try {
+      $this->assertSame([], $this->freshEnvironment()->rules());
+    }
+    finally {
+      unset($_ENV['FAKE_PROBE_FAIL']);
+    }
+    $this->assertSame(['Vale.Repetition', 'Vale.Spelling'], array_keys($this->freshEnvironment()->rules()));
   }
 
   /**

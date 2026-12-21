@@ -250,9 +250,12 @@ class ValeEnvironment {
   /**
    * Finds the built-in rules a configuration can run.
    *
-   * Vale's own style, "Vale", has no rule files. Its rules run in a section
-   * that is based on the style, or that turns one on by name. Vale.Terms and
-   * Vale.Avoid check nothing without a vocabulary, so they need one.
+   * Vale's own style, "Vale", has no rule files. Each section is checked on
+   * its own, and so are files no section matches. A section's BasedOnStyles
+   * replaces the global one, and a rule it sets by name wins over the global
+   * setting. A rule runs where it is set to YES, or where the style is used
+   * and the rule is not set to NO. Vale.Terms and Vale.Avoid check nothing
+   * without a vocabulary, so they need one.
    *
    * @param array<mixed> $listing
    *   The decoded output of "vale ls-config".
@@ -261,25 +264,30 @@ class ValeEnvironment {
    *   The rule names.
    */
   protected static function builtInRules(array $listing): array {
-    $sections = is_array($listing['SBaseStyles'] ?? NULL) ? array_values($listing['SBaseStyles']) : [];
-    $sections[] = $listing['GBaseStyles'] ?? [];
-    $based = FALSE;
-    foreach ($sections as $styles) {
-      $based = $based || (is_array($styles) && in_array('Vale', $styles, TRUE));
-    }
-    // A rule a section sets by name: TRUE turns it on, FALSE turns it off.
-    $checks = is_array($listing['SChecks'] ?? NULL) ? array_values($listing['SChecks']) : [];
-    $checks[] = $listing['GChecks'] ?? [];
-    $named = [];
-    foreach ($checks as $section) {
-      $named += is_array($section) ? array_filter($section) : [];
+    $global_styles = is_array($listing['GBaseStyles'] ?? NULL) ? $listing['GBaseStyles'] : [];
+    $global_checks = is_array($listing['GChecks'] ?? NULL) ? $listing['GChecks'] : [];
+    $section_styles = is_array($listing['SBaseStyles'] ?? NULL) ? $listing['SBaseStyles'] : [];
+    $section_checks = is_array($listing['SChecks'] ?? NULL) ? $listing['SChecks'] : [];
+    // Files no section matches use the global settings alone.
+    $scopes = [[$global_styles, $global_checks]];
+    foreach (array_unique(array_merge(array_keys($section_styles), array_keys($section_checks))) as $section) {
+      $scopes[] = [
+        is_array($section_styles[$section] ?? NULL) ? $section_styles[$section] : $global_styles,
+        (is_array($section_checks[$section] ?? NULL) ? $section_checks[$section] : []) + $global_checks,
+      ];
     }
     $vocabulary = !empty($listing['Vocab']);
     $rules = [];
     foreach (array_keys(static::BUILT_IN) as $rule) {
-      $needs_vocabulary = in_array($rule, ['Vale.Terms', 'Vale.Avoid'], TRUE);
-      if (($based || isset($named[$rule])) && ($vocabulary || !$needs_vocabulary)) {
-        $rules[] = $rule;
+      if (!$vocabulary && in_array($rule, ['Vale.Terms', 'Vale.Avoid'], TRUE)) {
+        continue;
+      }
+      foreach ($scopes as [$styles, $checks]) {
+        $set = $checks[$rule] ?? NULL;
+        if ($set === TRUE || ($set === NULL && in_array('Vale', $styles, TRUE))) {
+          $rules[] = $rule;
+          break;
+        }
       }
     }
     return $rules;
@@ -372,8 +380,9 @@ class ValeEnvironment {
     if ($cached = $this->cache->get($cid)) {
       return $cached->data;
     }
+    $listing = $this->listing();
     $rules = [];
-    foreach ($this->stylesPaths() as $path) {
+    foreach ($listing['paths'] ?? [] as $path) {
       foreach (glob($path . '/*/*.yml') ?: [] as $file) {
         $style = basename(dirname($file));
         if ($style === 'config') {
@@ -397,10 +406,15 @@ class ValeEnvironment {
         ];
       }
     }
-    foreach ($this->listing()['builtin'] ?? [] as $rule) {
+    foreach ($listing['builtin'] ?? [] as $rule) {
       $rules[$rule] ??= static::BUILT_IN[$rule];
     }
     ksort($rules);
+    // Without a listing the rules are not known. That is not cached, so the
+    // rules come back once Vale answers.
+    if ($listing === NULL) {
+      return $rules;
+    }
     $this->cache->set($cid, $rules, $this->time->getRequestTime() + static::ENTRY_LIFETIME);
     return $rules;
   }
