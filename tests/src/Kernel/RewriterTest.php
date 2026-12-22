@@ -131,6 +131,11 @@ class RewriterTest extends KernelTestBase {
     ]);
     $this->assertSame([$prompt], $this->prompts());
 
+    // Vale reads "htm" as HTML too.
+    $this->script(['Again.']);
+    $this->rewriter()->rewrite('Very.', $this->alerts('very'), 'htm');
+    $this->assertStringContainsString('its HTML markup', implode('', $this->prompts()));
+
     // A markup it does not know is read as plain text.
     $this->script(['Again.']);
     $this->rewriter()->rewrite('Very.', $this->alerts('very'), 'rtf');

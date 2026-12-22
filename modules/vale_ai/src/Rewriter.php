@@ -31,7 +31,7 @@ class Rewriter {
   /**
    * The markups a text can be in, and what the prompt calls each.
    */
-  public const array MARKUPS = ['md' => 'Markdown', 'html' => 'HTML', 'txt' => 'plain text'];
+  public const array MARKUPS = ['md' => 'Markdown', 'html' => 'HTML', 'htm' => 'HTML', 'txt' => 'plain text'];
 
   /**
    * Constructs a Rewriter.
