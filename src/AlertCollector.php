@@ -198,7 +198,7 @@ class AlertCollector {
     $alerts = [];
     foreach ($this->alerts as $finding) {
       $entity = $finding['entity'];
-      if (!$this->viewable($finding)) {
+      if (!$this->viewable($entity, $finding['field'], $finding['parents'])) {
         continue;
       }
       $field_label = (string) $entity->getFieldDefinition($finding['field'])?->getLabel();
@@ -219,23 +219,29 @@ class AlertCollector {
   /**
    * Says whether the current user may view every field that holds a finding.
    *
-   * @param array{entity: \Drupal\Core\Entity\FieldableEntityInterface, field: string, parents: list<array{entity: \Drupal\Core\Entity\FieldableEntityInterface, field: string}>|null} $finding
-   *   The finding.
+   * For a component, this can load the entities above it.
+   *
+   * @param \Drupal\Core\Entity\FieldableEntityInterface $entity
+   *   The entity the finding is in.
+   * @param string $field
+   *   The field name.
+   * @param list<array{entity: \Drupal\Core\Entity\FieldableEntityInterface, field: string}>|null $parents
+   *   The reference fields that hold a component, as add() takes them.
    *
    * @return bool
    *   TRUE when the field and the reference fields above it may be viewed.
    */
-  protected function viewable(array $finding): bool {
+  public function viewable(FieldableEntityInterface $entity, string $field, ?array $parents = NULL): bool {
     // The fields passed in start below the entity that was validated. That
     // entity can be a saved component, so the fields above it are found too.
-    $chain = $finding['parents'] ?? [];
-    $above = $this->parents($chain ? $chain[0]['entity'] : $finding['entity']);
+    $chain = $parents ?? [];
+    $above = $this->parents($chain ? $chain[0]['entity'] : $entity);
     if ($above === NULL) {
       return FALSE;
     }
-    $fields = [...$above, ...$chain, ['entity' => $finding['entity'], 'field' => $finding['field']]];
-    foreach ($fields as ['entity' => $entity, 'field' => $field]) {
-      if ($entity->hasField($field) && !$entity->get($field)->access('view')) {
+    $holders = [...$above, ...$chain, ['entity' => $entity, 'field' => $field]];
+    foreach ($holders as ['entity' => $holder, 'field' => $name]) {
+      if ($holder->hasField($name) && !$holder->get($name)->access('view')) {
         return FALSE;
       }
     }

@@ -44,6 +44,17 @@ and this project adheres to
   `window.CKEDITOR`, not from `CKEditor5.dll()`, which Drupal 12 deprecates and
   Drupal 13 removes.
 
+## Unreleased
+
+### Security
+
+- The message for a refused publish no longer quotes text from a field the user
+  cannot view, or from a paragraph in such a field. The publish is still
+  refused, and the message gives the field, the rule and the line. This covers
+  forms, JSON:API responses and workspace publishing, which also leaves out the
+  text of content the user cannot view at all, and gives an id in place of a
+  title the user cannot view.
+
 ## 1.1.1 (2026-12-13)
 
 ### Fixed

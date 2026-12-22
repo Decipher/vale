@@ -75,6 +75,23 @@ final class FindingMessage {
   }
 
   /**
+   * Gives the arguments for an alert in text the user may not view.
+   *
+   * An alert's own message can quote the text, so it is left out too.
+   *
+   * @param string $field
+   *   The field's label.
+   * @param \Drupal\vale\Alert $alert
+   *   The alert.
+   *
+   * @return array<string, string|int>
+   *   The @field, @rule and @line arguments.
+   */
+  public function hidden(string $field, Alert $alert): array {
+    return ['@field' => $field, '@rule' => $alert->rule, '@line' => $alert->line];
+  }
+
+  /**
    * Gives the arguments for text Vale could not check.
    *
    * @param string $field

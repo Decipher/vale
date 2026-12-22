@@ -108,7 +108,10 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
         $place = $located->place();
         $list = $place !== '' && $canvas_api ? FindingList::forRoute($this->routeMatch) : $errors;
         $field_label = (string) $definition->getLabel();
-        $named = $place === '' ? $field_label : $field_label . ' > ' . $place;
+        // An author can write a component instance's label, so it is hidden
+        // with the text.
+        $viewable = $this->alertCollector->viewable($value, $name);
+        $named = $place === '' || !$viewable ? $field_label : $field_label . ' > ' . $place;
         // ValeText notes unchecked text in the entity's own fields, unless
         // it refuses the save.
         if (!$result->isChecked() && $fail_closed) {
@@ -116,7 +119,12 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
         }
         foreach ($result->isChecked() ? $result->alerts : [] as $alert) {
           if ($alert->level === Alert::ERROR) {
-            $list->add($component ? $constraint->message : $constraint->fieldMessage, $component + $this->findingMessage->alert($named, $alert));
+            if ($viewable) {
+              $list->add($component ? $constraint->message : $constraint->fieldMessage, $component + $this->findingMessage->alert($named, $alert));
+            }
+            else {
+              $list->add($component ? $constraint->hiddenMessage : $constraint->hiddenFieldMessage, $component + $this->findingMessage->hidden($named, $alert));
+            }
           }
         }
         if ($list !== $errors) {
@@ -213,7 +221,14 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
           // Validating the component by itself, as the Paragraphs widget
           // does, listed this error as a warning. Here it refuses the save.
           $this->alertCollector->remove($component, $name, $delta, $alert);
-          $errors->add($constraint->message, $this->findingMessage->component($component) + $this->findingMessage->alert((string) $definition->getLabel(), $alert));
+          $named = $this->findingMessage->component($component);
+          $field_label = (string) $definition->getLabel();
+          if ($this->alertCollector->viewable($component, $name, $parents)) {
+            $errors->add($constraint->message, $named + $this->findingMessage->alert($field_label, $alert));
+          }
+          else {
+            $errors->add($constraint->hiddenMessage, $named + $this->findingMessage->hidden($field_label, $alert));
+          }
         }
       }
     }

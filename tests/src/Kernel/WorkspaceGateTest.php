@@ -53,6 +53,7 @@ class WorkspaceGateTest extends KernelTestBase {
     'text',
     'user',
     'vale',
+    'vale_test',
   ];
 
   /**
@@ -141,6 +142,103 @@ class WorkspaceGateTest extends KernelTestBase {
     // The message is markup, escaped once.
     $this->assertSame('Content "Staged", Text: Demo.Very: Avoid &#039;very&#039;. (line 1: "very")', $messages['error'][0]);
     $this->assertStringStartsWith('Stage: 1 prose error,', $messages['error'][1]);
+  }
+
+  /**
+   * Tests that the messages do not quote text the user may not view.
+   */
+  public function testHiddenField(): void {
+    $this->setMode('block');
+    $this->switchToWorkspace('stage');
+    Node::create([
+      'type' => 'page',
+      'title' => 'Staged',
+      'field_text' => 'This is very good.',
+      'field_content' => [Paragraph::create(['type' => 'docs_text', 'field_text' => 'We delve.'])],
+    ])->save();
+    $this->switchToLive();
+
+    foreach (['node.field_text' => ['very', 'delve'], 'node.field_content' => ['delve', 'very']] as $field => [$hidden, $shown]) {
+      $this->container->get('state')->set('vale_test_hidden_field', $field);
+      $this->container->get('entity_type.manager')->getAccessControlHandler('node')->resetCache();
+      $this->container->get('messenger')->deleteAll();
+      // The publish is refused as before, and the counts are the same.
+      $this->assertSame('Stage: 1 prose error, 1 warning or suggestion, 0 values not checked.', $this->publish());
+      $messages = $this->messages();
+      $all = implode("\n", array_merge(...array_values($messages)));
+      $this->assertStringNotContainsString($hidden, $all);
+      $this->assertStringContainsString($shown, $all);
+      $this->assertStringContainsString('(line 1). You do not have access to view this text.', $all);
+    }
+  }
+
+  /**
+   * Tests that the messages do not quote an entity the user may not view.
+   */
+  public function testHiddenEntity(): void {
+    $this->setMode('block');
+    $this->stagePage('This is very good.');
+    // This user has no permission to view content.
+    $this->setCurrentUser($this->asAccount($this->createUser()));
+
+    $this->assertSame('Stage: 1 prose error, 0 warnings or suggestions, 0 values not checked.', $this->publish());
+    $all = implode("\n", array_merge(...array_values($this->messages())));
+    $this->assertStringNotContainsString('very', $all);
+    $this->assertStringContainsString('(line 1). You do not have access to view this text.', $all);
+  }
+
+  /**
+   * Tests that a message does not give a title the user cannot view.
+   */
+  public function testHiddenTitle(): void {
+    $this->setMode('block');
+    $this->switchToWorkspace('stage');
+    $page = Node::create([
+      'type' => 'page',
+      'title' => 'Staged',
+      'field_text' => 'This is very good.',
+      'field_content' => [Paragraph::create(['type' => 'docs_text', 'field_text' => 'We delve.'])],
+    ]);
+    $page->save();
+    $this->switchToLive();
+    $viewer = $this->container->get('current_user')->getAccount();
+
+    // The user cannot view the page, or can view all of it but the title.
+    foreach (['' => $this->asAccount($this->createUser()), 'node.title' => $viewer] as $field => $account) {
+      $this->container->get('state')->set('vale_test_hidden_field', $field);
+      $this->container->get('entity_type.manager')->getAccessControlHandler('node')->resetCache();
+      $this->container->get('messenger')->deleteAll();
+      $this->setCurrentUser($account);
+      $this->assertSame('Stage: 1 prose error, 1 warning or suggestion, 0 values not checked.', $this->publish());
+      $all = implode("\n", array_merge(...array_values($this->messages())));
+      $this->assertStringNotContainsString('Staged', $all);
+      // The page is named by its id, for its text and its paragraph's.
+      $this->assertSame(2, substr_count($all, 'Content ' . $page->id() . ', '), $all);
+    }
+  }
+
+  /**
+   * Tests that the messages do not quote a paragraph the user may not view.
+   *
+   * This user can view the page, but not an unpublished paragraph in it.
+   */
+  public function testHiddenParagraph(): void {
+    $this->setMode('block');
+    $this->switchToWorkspace('stage');
+    Node::create([
+      'type' => 'page',
+      'title' => 'Staged',
+      'field_text' => 'We delve.',
+      'field_content' => [Paragraph::create(['type' => 'docs_text', 'field_text' => 'This is very good.', 'status' => FALSE])],
+    ])->save();
+    $this->switchToLive();
+    $this->setCurrentUser($this->asAccount($this->createUser(['access content'])));
+
+    $this->assertSame('Stage: 1 prose error, 1 warning or suggestion, 0 values not checked.', $this->publish());
+    $all = implode("\n", array_merge(...array_values($this->messages())));
+    $this->assertStringNotContainsString('very', $all);
+    $this->assertStringContainsString('delve', $all);
+    $this->assertStringContainsString('(line 1). You do not have access to view this text.', $all);
   }
 
   /**
