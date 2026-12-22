@@ -145,6 +145,12 @@
         this.place(rect);
         return;
       }
+      // An action is at work, such as a request for a rewrite, or its
+      // result shows. The card stays on its finding until the author is
+      // done with it.
+      if (this.kept && this.isOpen()) {
+        return;
+      }
       this.alert = alert;
       this.kept = false;
       this.pop.replaceChildren();
