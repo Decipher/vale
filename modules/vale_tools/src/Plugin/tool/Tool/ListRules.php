@@ -35,7 +35,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
         description: new TranslatableMarkup('One rule Vale loads.'),
         property_definitions: [
           'rule' => new OutputDefinition('string', new TranslatableMarkup('Rule'), new TranslatableMarkup('The rule name, such as Demo.Very.')),
-          'level' => new OutputDefinition('string', new TranslatableMarkup('Level'), new TranslatableMarkup('error, warning or suggestion, as the rule file sets it.')),
+          'level' => new OutputDefinition('string', new TranslatableMarkup('Level'), new TranslatableMarkup('error, warning or suggestion, as the rule file sets it, or error for a built-in rule.')),
           'message' => new OutputDefinition('string', new TranslatableMarkup('Message'), new TranslatableMarkup('The message an alert from the rule gives.'), required: FALSE),
           'description' => new OutputDefinition('string', new TranslatableMarkup('Description'), new TranslatableMarkup('Why the rule exists.'), required: FALSE),
           'link' => new OutputDefinition('string', new TranslatableMarkup('Link'), new TranslatableMarkup('A page about the rule.'), required: FALSE),

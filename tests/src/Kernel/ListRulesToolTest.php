@@ -61,6 +61,20 @@ class ListRulesToolTest extends KernelTestBase {
   }
 
   /**
+   * Tests that the built-in rules are listed when the configuration runs them.
+   */
+  public function testBuiltInRules(): void {
+    file_put_contents($this->valeDirectory . '/.vale.ini', "StylesPath = styles\n\n[*]\nBasedOnStyles = Vale, Demo\n");
+    $this->container->get('cache.vale')->deleteAll();
+    $account = $this->asAccount($this->createUser(['use vale check']));
+    $result = $this->container->get('tool.runner')->run('vale_list_rules', account: $account)->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $result->getMessage());
+    $rules = array_column($result->getContextValues()['rules'], NULL, 'rule');
+    $this->assertSame(['Demo.Delve', 'Demo.Really', 'Demo.Very', 'Vale.Repetition', 'Vale.Spelling'], array_keys($rules));
+    $this->assertSame('error', $rules['Vale.Spelling']['level']);
+  }
+
+  /**
    * Tests access and a site where Vale is not set up.
    */
   public function testRefused(): void {

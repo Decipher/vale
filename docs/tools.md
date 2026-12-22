@@ -91,8 +91,8 @@ text that goes into an entity that exists, as `/vale/check` does.
 section sets are not shown. The list is every rule file in the styles
 directories, so it can hold a rule from a style that `.vale.ini` does not turn
 on. It is not the list of rules that run on a field. Vale's built-in rules,
-such as `Vale.Spelling` and `Vale.Repetition`, have no rule file and are not
-in the list.
+such as `Vale.Spelling` and `Vale.Repetition`, have no rule file. They are in
+the list, at Vale's default level of error, when `.vale.ini` turns them on.
 
 ## Limits
 

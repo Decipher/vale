@@ -10,6 +10,7 @@ use Drupal\Tests\BrowserTestBase;
 use Drupal\Tests\vale\Traits\ValeTestTrait;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Tests the Vale settings on the field edit form.
@@ -123,6 +124,32 @@ class FieldSettingsFormTest extends BrowserTestBase {
     $this->assertSession()->pageTextContains('Vale no longer loads these rules, so saving removes them: Demo.Gone.');
     $this->submitForm([], 'edit-submit');
     $this->assertSame(['Demo.Very'], $this->storedSettings()['disabled_rules']);
+  }
+
+  /**
+   * Tests that the rules of a style that is not loaded are kept.
+   *
+   * Vale's own rules still load when a style is not synced yet, so the form
+   * has rules to show while that style's rules are missing.
+   */
+  public function testStyleNotLoadedKeepsRules(): void {
+    $field = FieldConfig::load('node.page.field_text');
+    $this->assertInstanceOf(FieldConfig::class, $field);
+    $field->setThirdPartySetting('vale', 'enabled', TRUE)
+      ->setThirdPartySetting('vale', 'disabled_rules', ['Demo.Very', 'Vale.Spelling'])
+      ->setThirdPartySetting('vale', 'level_overrides', [['rule' => 'Demo.Delve', 'level' => 'error']])
+      ->save();
+    (new Filesystem())->remove($this->valeDirectory . '/styles/Demo');
+    file_put_contents($this->valeDirectory . '/.vale.ini', "StylesPath = styles\n\n[*]\nBasedOnStyles = Vale, Demo\n");
+
+    $this->drupalGet('admin/structure/types/manage/page/fields/node.page.field_text');
+    $this->assertSession()->pageTextContains('Vale: 2 rules, 1 changed');
+    $this->assertSession()->pageTextContains('Vale loads no rules from the styles of these rules, so saving keeps them: Demo.Very, Demo.Delve.');
+    $this->assertSession()->pageTextNotContains('saving removes them');
+    $this->submitForm([], 'edit-submit');
+    $stored = $this->storedSettings();
+    $this->assertSame(['Demo.Very', 'Vale.Spelling'], $stored['disabled_rules']);
+    $this->assertSame([['rule' => 'Demo.Delve', 'level' => 'error']], $stored['level_overrides']);
   }
 
   /**
