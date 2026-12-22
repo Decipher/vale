@@ -120,6 +120,13 @@ final class FieldsForm extends FormBase {
         ],
       ];
     }
+    // The form is built again on submit, so a field added since the page
+    // opened would be in the list. The page sends the fields it shows, and
+    // only those are saved.
+    $form['shown'] = [
+      '#type' => 'hidden',
+      '#default_value' => implode(' ', array_merge(...array_values(array_map('array_keys', $groups)))),
+    ];
     $form['actions'] = ['#type' => 'actions'];
     $form['actions']['submit'] = [
       '#type' => 'submit',
@@ -133,9 +140,10 @@ final class FieldsForm extends FormBase {
    * {@inheritdoc}
    */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
+    $shown = explode(' ', (string) $form_state->getValue('shown'));
     foreach ($this->fields() as $entity_type_id => $fields) {
       $values = $form_state->getValue(['fields', $entity_type_id, 'table']);
-      foreach ($fields as $id => $field) {
+      foreach (array_intersect_key($fields, array_flip($shown)) as $id => $field) {
         // A disabled checkbox ignores what is sent, but check access again.
         if (!$field->access('update')) {
           continue;

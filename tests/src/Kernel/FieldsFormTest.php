@@ -103,8 +103,12 @@ class FieldsFormTest extends KernelTestBase {
    *
    * @param array<string, string[]> $checked
    *   The checked field IDs, keyed by entity type.
+   * @param string[]|null $shown
+   *   The field IDs the page showed. Leave out for the fields of a page built
+   *   now.
    */
-  protected function submit(array $checked): void {
+  protected function submit(array $checked, ?array $shown = NULL): void {
+    $shown ??= explode(' ', $this->form()['shown']['#default_value']);
     $tables = [];
     foreach ($checked as $entity_type => $ids) {
       $tables[$entity_type] = ['table' => array_combine($ids, $ids)];
@@ -115,6 +119,7 @@ class FieldsFormTest extends KernelTestBase {
       'form_token' => $this->container->get('csrf_token')->get('form_token_placeholder_' . Crypt::hashBase64('vale_fields')),
       'op' => 'Save configuration',
       'fields' => $tables,
+      'shown' => implode(' ', $shown),
     ])->disableRedirect();
     $this->container->get('form_builder')->buildForm(FieldsForm::class, $form_state);
     $this->assertTrue($form_state->isExecuted());
@@ -207,6 +212,27 @@ class FieldsFormTest extends KernelTestBase {
     // And back on again, with the same settings.
     $this->submit(['node' => ['node.article.field_text', 'node.page.field_text']]);
     $this->assertSame(self::ARTICLE, $this->settings('node.article.field_text'));
+  }
+
+  /**
+   * Tests that a field added after the page opened is left alone.
+   */
+  public function testFieldAddedSincePageOpened(): void {
+    $shown = explode(' ', $this->form()['shown']['#default_value']);
+    $this->assertSame(['node.article.field_text', 'node.page.field_text', 'taxonomy_term.tags.field_note'], $shown);
+
+    // Another user adds a checked field while the page is open.
+    FieldStorageConfig::create(['field_name' => 'field_summary', 'entity_type' => 'node', 'type' => 'string_long'])->save();
+    FieldConfig::create(['field_name' => 'field_summary', 'entity_type' => 'node', 'bundle' => 'page', 'label' => 'Summary'])
+      ->setThirdPartySetting('vale', 'enabled', TRUE)
+      ->save();
+
+    // The page sends no box for it, but it stays checked. A shown field the
+    // page sends no box for is still turned off.
+    $this->submit(['node' => ['node.page.field_text']], $shown);
+    $this->assertSame(['enabled' => TRUE], $this->settings('node.page.field_summary'));
+    $this->assertSame(['enabled' => TRUE], $this->settings('node.page.field_text'));
+    $this->assertFalse($this->settings('node.article.field_text')['enabled']);
   }
 
   /**
