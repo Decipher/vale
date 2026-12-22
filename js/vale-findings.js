@@ -504,7 +504,11 @@
       return (
         Boolean(field) &&
         ValeCommon.isHtml(
-          ValeCommon.extension(field, ValeText.formatOf(this.element), settings),
+          ValeCommon.extension(
+            field,
+            ValeText.formatOf(this.element),
+            settings,
+          ),
         )
       );
     }
