@@ -56,7 +56,7 @@ final readonly class SuggestController implements ContainerInjectionInterface {
    *   The rewriter.
    * @param \Drupal\Core\Flood\FloodInterface $flood
    *   The flood service.
-   * @param \Drupal\Core\Lock\LockBackendInterface $lock
+   * @param \Drupal\Core\Lock\LockBackendInterface $lockBackend
    *   The lock backend.
    * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
    *   The config factory.
@@ -72,7 +72,7 @@ final readonly class SuggestController implements ContainerInjectionInterface {
     private ValeEnvironment $valeEnvironment,
     private Rewriter $rewriter,
     private FloodInterface $flood,
-    private LockBackendInterface $lock,
+    private LockBackendInterface $lockBackend,
     private ConfigFactoryInterface $configFactory,
     private AccountInterface $account,
     private LoggerInterface $logger,
@@ -118,9 +118,9 @@ final readonly class SuggestController implements ContainerInjectionInterface {
     // counted. So one request at a time checks and counts, under a lock.
     // The lock is let go before Vale or the model runs.
     $lock = self::EVENT . ':' . ($identifier ?? $request->getClientIp());
-    if (!$this->lock->acquire($lock)) {
-      $this->lock->wait($lock, 1);
-      if (!$this->lock->acquire($lock)) {
+    if (!$this->lockBackend->acquire($lock)) {
+      $this->lockBackend->wait($lock, 1);
+      if (!$this->lockBackend->acquire($lock)) {
         return new JsonResponse(['message' => (string) new TranslatableMarkup('Too many rewrites. Try again shortly.')], 429, ['Retry-After' => '1']);
       }
     }
@@ -131,7 +131,7 @@ final readonly class SuggestController implements ContainerInjectionInterface {
       $this->flood->register(self::EVENT, $window, $identifier);
     }
     finally {
-      $this->lock->release($lock);
+      $this->lockBackend->release($lock);
     }
 
     $check = $this->checkRequestReader->read($request, $this->account, self::MAX_LENGTH);
