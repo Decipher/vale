@@ -13,6 +13,7 @@ use Drupal\Tests\vale\Traits\ValeTestTrait;
 use Drupal\vale\Hook\ValeFieldUiHooks;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Tests the Prose checks element on the field edit form.
@@ -108,7 +109,7 @@ class FieldSettingsFormTest extends KernelTestBase {
     $this->assertTrue($element['rules']['Demo']['#open']);
     $this->assertSame('Demo: 3 rules, 2 changed', (string) $element['rules']['Demo']['#title']);
     $this->assertSame("'…' is an AI tell.", $table['Delve']['rule']['#context']['description']);
-    $this->assertStringContainsString('Demo.Gone', (string) $element['rules']['stale']['#markup']);
+    $this->assertStringContainsString('Demo.Gone', (string) $element['rules']['note.stale']['#markup']);
 
     // Vale unavailable: no table, and a note.
     $this->setSetting('vale_binary', NULL);
@@ -116,6 +117,77 @@ class FieldSettingsFormTest extends KernelTestBase {
     $element = $this->element();
     $this->assertArrayHasKey('unavailable', $element);
     $this->assertArrayHasKey('none', $element['rules']);
+  }
+
+  /**
+   * Tests that a field can turn off a built-in Vale rule and keep it.
+   */
+  public function testBuiltInRules(): void {
+    file_put_contents($this->valeDirectory . '/.vale.ini', "StylesPath = styles\n\n[*]\nBasedOnStyles = Vale, Demo\n");
+    $this->container->get('cache.vale')->deleteAll();
+    $this->field->setThirdPartySetting('vale', 'disabled_rules', ['Vale.Spelling'])
+      ->setThirdPartySetting('vale', 'level_overrides', [])
+      ->save();
+
+    $element = $this->element();
+    $table = $element['rules']['Vale']['table'];
+    $this->assertSame('off', $table['Spelling']['level']['#default_value']);
+    $this->assertSame('', $table['Repetition']['level']['#default_value']);
+    $this->assertArrayNotHasKey('note.stale', $element['rules']);
+
+    // Saving the form keeps the built-in rule the field turned off.
+    [$value, $errors] = $this->submit([
+      'enabled' => 1,
+      'min_level' => 'suggestion',
+      'profile' => '',
+      'rules' => ['Vale' => ['table' => ['Spelling' => ['level' => 'off'], 'Repetition' => ['level' => 'warning']]]],
+    ], $element);
+    $this->assertSame([], $errors);
+    $this->assertSame(['Vale.Spelling'], $value['disabled_rules']);
+    $this->assertSame([['rule' => 'Vale.Repetition', 'level' => 'warning']], $value['level_overrides']);
+  }
+
+  /**
+   * Tests that the choices for a style that is not loaded are kept.
+   *
+   * Vale's own rules still load when a style is not synced yet, so the form
+   * has rules to show while that style's rules are missing.
+   */
+  public function testStyleNotLoaded(): void {
+    (new Filesystem())->remove($this->valeDirectory . '/styles/Demo');
+    file_put_contents($this->valeDirectory . '/.vale.ini', "StylesPath = styles\n\n[*]\nBasedOnStyles = Vale, Demo\n");
+    $this->container->get('cache.vale')->deleteAll();
+
+    $element = $this->element();
+    $this->assertArrayHasKey('Vale', $element['rules']);
+    $this->assertArrayNotHasKey('Demo', $element['rules']);
+    $this->assertArrayNotHasKey('note.stale', $element['rules']);
+    $this->assertSame('Vale loads no rules from the styles of these rules, so saving keeps them: Demo.Very, Demo.Gone, Demo.Delve.', (string) $element['rules']['note.kept']['#markup']);
+
+    // Saving keeps the Demo choices next to the Vale ones.
+    [$value, $errors] = $this->submit([
+      'enabled' => 1,
+      'min_level' => 'suggestion',
+      'profile' => '',
+      'rules' => ['Vale' => ['table' => ['Spelling' => ['level' => 'off'], 'Repetition' => ['level' => '']]]],
+    ], $element);
+    $this->assertSame([], $errors);
+    $this->assertSame(['Demo.Very', 'Demo.Gone', 'Vale.Spelling'], $value['disabled_rules']);
+    $this->assertSame([['rule' => 'Demo.Delve', 'level' => 'error']], $value['level_overrides']);
+  }
+
+  /**
+   * Tests that a style named like a note keeps its table.
+   */
+  public function testStyleNamedLikeNote(): void {
+    mkdir($this->valeDirectory . '/styles/kept');
+    copy($this->valeDirectory . '/styles/Demo/Very.yml', $this->valeDirectory . '/styles/kept/Very.yml');
+    $this->container->get('cache.vale')->deleteAll();
+    $this->field->setThirdPartySetting('vale', 'disabled_rules', ['kept.Very', 'Unsynced.Rule'])->save();
+
+    $element = $this->element();
+    $this->assertSame('off', $element['rules']['kept']['table']['Very']['level']['#default_value']);
+    $this->assertStringContainsString('Unsynced.Rule', (string) $element['rules']['note.kept']['#markup']);
   }
 
   /**

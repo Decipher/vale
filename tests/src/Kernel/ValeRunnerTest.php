@@ -15,6 +15,7 @@ use Drupal\vale\ValeRunner;
 use Drupal\vale\ValeRunnerInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Tests running Vale and reading its results.
@@ -326,6 +327,91 @@ class ValeRunnerTest extends KernelTestBase {
     $this->assertSame(['Demo.Delve', 'Demo.Odd', 'Demo.Really', 'Demo.Very'], array_keys($rules));
     // An unknown level falls back to a warning.
     $this->assertSame(Alert::WARNING, $rules['Demo.Odd']['level']);
+  }
+
+  /**
+   * Tests that Vale's built-in rules are listed when the site turns them on.
+   */
+  public function testBuiltInRules(): void {
+    $ini = $this->valeDirectory . '/.vale.ini';
+    // The Demo fixture is not based on the Vale style.
+    $this->assertArrayNotHasKey('Vale.Spelling', $this->freshEnvironment()->rules());
+
+    // Without a vocabulary, Vale.Terms and Vale.Avoid have nothing to check.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Vale, Demo\n");
+    $rules = $this->freshEnvironment()->rules();
+    $this->assertSame(['Demo.Delve', 'Demo.Really', 'Demo.Very', 'Vale.Repetition', 'Vale.Spelling'], array_keys($rules));
+    $this->assertSame(Alert::ERROR, $rules['Vale.Spelling']['level']);
+    $this->assertSame("Did you really mean '%s'?", $rules['Vale.Spelling']['message']);
+    $this->assertNotSame('', $rules['Vale.Spelling']['description']);
+    $this->assertStringStartsWith('https://', $rules['Vale.Spelling']['link']);
+
+    // A section that is based on the style counts, and so does a vocabulary.
+    file_put_contents($ini, "StylesPath = styles\nVocab = House\n\n[*]\nBasedOnStyles = Demo\n\n[*.md]\nBasedOnStyles = Vale\n");
+    $this->assertSame(['Vale.Avoid', 'Vale.Repetition', 'Vale.Spelling', 'Vale.Terms'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // A rule turned on by name is listed without the style.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale.Repetition = YES\nVale.Spelling = NO\n");
+    $this->assertSame(['Vale.Repetition'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // A rule set to NO is not listed, even where the style is used.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Vale, Demo\nVale.Spelling = NO\n");
+    $this->assertSame(['Vale.Repetition'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // A rule set to NO in one section is listed when another runs it.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\n\n[*.txt]\nBasedOnStyles = Vale\nVale.Spelling = NO\n\n[*.md]\nBasedOnStyles = Vale\n");
+    $this->assertSame(['Vale.Repetition', 'Vale.Spelling'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // "Vale = NO" turns the style off, even in a section based on it.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale = NO\n\n[*.md]\nBasedOnStyles = Vale\n");
+    $this->assertSame([], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // A rule's own YES overrides "Vale = NO".
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Vale, Demo\nVale = NO\nVale.Spelling = YES\n");
+    $this->assertSame(['Vale.Spelling'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // A section's "Vale = YES" overrides a global NO for the rule.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale.Spelling = NO\n\n[*.md]\nVale = YES\n");
+    $this->assertSame(['Vale.Repetition', 'Vale.Spelling'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // A global NO for the rule overrides a section's BasedOnStyles.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale.Spelling = NO\n\n[*.md]\nBasedOnStyles = Vale\n");
+    $this->assertSame(['Vale.Repetition'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // "Vale = YES" turns the style on without BasedOnStyles.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale = YES\n");
+    $this->assertSame(['Vale.Repetition', 'Vale.Spelling'], array_values(preg_grep('/^Vale\\./', array_keys($this->freshEnvironment()->rules())) ?: []));
+
+    // A Vale rule this module does not know is listed when it is named.
+    file_put_contents($ini, "StylesPath = styles\n\n[*]\nBasedOnStyles = Demo\nVale.Future = YES\nVale.Past = NO\n");
+    $rules = $this->freshEnvironment()->rules();
+    $this->assertSame(['Vale.Future'], array_values(preg_grep('/^Vale\\./', array_keys($rules)) ?: []));
+    $this->assertSame(['level' => Alert::ERROR, 'message' => '', 'description' => '', 'link' => ''], $rules['Vale.Future']);
+  }
+
+  /**
+   * Tests that rules built while Vale cannot list them are not cached.
+   */
+  public function testRulesNotCachedWithoutListing(): void {
+    // Only built-in rules and no style files, so the fingerprint is the same
+    // whether the listing fails or not.
+    (new Filesystem())->remove($this->valeDirectory . '/styles');
+    file_put_contents($this->valeDirectory . '/.vale.ini', "[*]\nBasedOnStyles = Vale\n");
+    $this->container->get('cache.vale')->deleteAll();
+    $environment = $this->freshEnvironment();
+    // The version is cached before the listing fails.
+    $environment->version();
+    // Symfony's Process passes $_ENV on to Vale.
+    $_ENV['FAKE_PROBE_FAIL'] = '1';
+    try {
+      $failed = $this->freshEnvironment()->rules();
+    }
+    finally {
+      unset($_ENV['FAKE_PROBE_FAIL']);
+    }
+    $this->assertSame([], $failed);
+    $recovered = $this->freshEnvironment()->rules();
+    $this->assertSame(['Vale.Repetition', 'Vale.Spelling'], array_keys($recovered));
   }
 
   /**
