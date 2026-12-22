@@ -147,7 +147,7 @@ final readonly class SuggestController implements ContainerInjectionInterface {
     $alerts = $this->alerts($check, $check->text, $busy);
     if ($alerts === NULL) {
       return $busy
-        ? new JsonResponse(['message' => (string) new TranslatableMarkup('Vale is busy. Try again shortly.')], 503, ['Retry-After' => '1'])
+        ? $this->busy()
         // The reason can name server paths, and the runner logs failures.
         : new JsonResponse(['message' => (string) new TranslatableMarkup('Vale could not check the text.')], 503);
     }
@@ -159,7 +159,9 @@ final readonly class SuggestController implements ContainerInjectionInterface {
       $check->text,
       $alerts,
       $this->fieldLinter->extension($check->field, $check->format),
-      fn (string $rewritten): ?array => $this->alerts($check, $rewritten),
+      function (string $rewritten) use ($check, &$busy): ?array {
+        return $this->alerts($check, $rewritten, $busy);
+      },
       ['vale_suggest'],
       // The AI module takes the address out of a link to a host the site
       // does not list. The hosts the author wrote are kept, so a rewrite
@@ -172,6 +174,11 @@ final readonly class SuggestController implements ContainerInjectionInterface {
       $this->logger->warning('Vale could not suggest a rewrite, because @why', ['@why' => $result->failure->why()]);
     }
     if ($result->text === $check->text) {
+      // Every slot was taken when a rewrite was to be checked. Waiting can
+      // fix that, as it does for the first check.
+      if ($busy) {
+        return $this->busy();
+      }
       return $this->none($result->failure
         ? new TranslatableMarkup('The AI model could not rewrite this sentence. Try again later.')
         : new TranslatableMarkup('The AI model gave no rewrite with fewer findings.'));
@@ -217,6 +224,16 @@ final readonly class SuggestController implements ContainerInjectionInterface {
       $this->checkLimiter->release($slot);
     }
     return $result->isChecked() ? $result->alerts : NULL;
+  }
+
+  /**
+   * Makes the response for a request that found Vale busy.
+   *
+   * @return \Symfony\Component\HttpFoundation\JsonResponse
+   *   The response.
+   */
+  private function busy(): JsonResponse {
+    return new JsonResponse(['message' => (string) new TranslatableMarkup('Vale is busy. Try again shortly.')], 503, ['Retry-After' => '1']);
   }
 
   /**

@@ -15,6 +15,7 @@ use Drupal\Tests\vale\Traits\ValeContentTrait;
 use Drupal\Tests\vale\Traits\ValeTestTrait;
 use Drupal\vale_ai\Controller\SuggestController;
 use Drupal\vale_ai\Hook\ValeAiHooks;
+use Drupal\vale_ai_test\Plugin\AiProvider\ScriptedProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Psr\Log\LoggerInterface;
@@ -380,6 +381,22 @@ class SuggestControllerTest extends KernelTestBase implements LoggerInterface {
     $this->assertSame([200, 'It is good.'], [$status, $response['suggestion']]);
     // The slot is free again after the rewrite.
     $this->assertTrue($lock->acquire('vale.check.2'));
+    $lock->releaseAll();
+
+    // Every slot is taken while the model answers, so the rewrite cannot be
+    // checked. The author is told Vale is busy, as for the first check.
+    $this->forgetLog();
+    $request = Request::create('/vale/suggest', 'POST', [], [], [], [], (string) json_encode($this->body('It is very good.')));
+    $this->container->get('state')->set('vale_ai_test.answers', ['BUSY:It is good.']);
+    $response = SuggestController::create($this->container)->suggest($request);
+    $this->assertSame([503, '1'], [$response->getStatusCode(), $response->headers->get('Retry-After')]);
+    $this->assertSame('Vale is busy. Try again shortly.', json_decode((string) $response->getContent(), TRUE)['message'] ?? NULL);
+    ScriptedProvider::$slots?->releaseAll();
+
+    // A rewrite that was checked before Vale got busy is still given.
+    [$status, $response] = $this->suggest($this->body('It is very, very good.'), ['It is very good.', 'BUSY:It is good.']);
+    $this->assertSame([200, 'It is very good.'], [$status, $response['suggestion']]);
+    ScriptedProvider::$slots?->releaseAll();
   }
 
   /**
