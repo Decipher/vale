@@ -378,7 +378,7 @@ class SuggestControllerTest extends KernelTestBase implements LoggerInterface {
     // shows findings.
     $this->setUpCurrentUser([], self::PERMISSIONS);
     $hooks = $this->container->get(ValeAiHooks::class);
-    $this->assertSame(['vale' => ['fields' => [], 'suggest' => '/vale/suggest']], $settings(['vale' => ['fields' => []]]));
+    $this->assertSame(['vale' => ['fields' => [], 'suggest' => '/vale/suggest', 'suggestMaxLength' => 5000]], $settings(['vale' => ['fields' => []]]));
     $this->assertSame(['other' => []], $settings(['other' => []]));
 
     // The site has no default chat model.

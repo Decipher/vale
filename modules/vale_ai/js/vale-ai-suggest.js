@@ -204,6 +204,17 @@
         say(Drupal.t('This text has changed. Try again.'), false);
         return;
       }
+      // The server counts characters, not the UTF-16 units of length.
+      const longest = drupalSettings.vale.suggestMaxLength;
+      if (longest && Array.from(sentence).length > longest) {
+        say(
+          Drupal.t(
+            'This sentence is too long for a rewrite. Shorten it, then try again.',
+          ),
+          false,
+        );
+        return;
+      }
       button.disabled = true;
       context.keep(true);
       say(Drupal.t('Asking for a rewrite...'), focused);

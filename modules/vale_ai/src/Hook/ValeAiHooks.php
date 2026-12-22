@@ -8,6 +8,7 @@ use Drupal\Core\Asset\AttachedAssetsInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
+use Drupal\vale_ai\Controller\SuggestController;
 use Drupal\vale_ai\Rewriter;
 
 /**
@@ -37,8 +38,9 @@ class ValeAiHooks {
    * Implements hook_js_settings_alter().
    *
    * A page that shows findings gets the address of the rewrite endpoint,
-   * when the user may use it and the site has a chat model. The browser
-   * offers rewrites only when it has the address.
+   * when the user may use it and the site has a chat model, and the longest
+   * sentence it takes. The browser offers rewrites only when it has the
+   * address.
    *
    * @param array<string, mixed> $settings
    *   The page's settings.
@@ -56,6 +58,8 @@ class ValeAiHooks {
       return;
     }
     $settings['vale']['suggest'] = Url::fromRoute('vale_ai.suggest')->toString();
+    // A longer sentence is refused, so the browser does not send one.
+    $settings['vale']['suggestMaxLength'] = SuggestController::MAX_LENGTH;
   }
 
   /**
