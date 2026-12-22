@@ -445,8 +445,9 @@ class ValeRunnerTest extends KernelTestBase {
     $this->assertNull($environment->binary());
     $this->assertSame($config, $environment->configPath());
     $reason = (string) $environment->unavailableReason();
-    $this->assertStringContainsString('The Vale binary is not set', $reason);
-    $this->assertStringContainsString($binary, $reason);
+    $this->assertStringContainsString('The Vale binary is not set, and bin/vale beside the web root', $reason);
+    // Content authors see the reason, so it does not say where the site is.
+    $this->assertStringNotContainsString($this->valeDirectory, $reason);
 
     // A file that is not executable is not used either.
     mkdir($this->valeDirectory . '/bin');
@@ -497,8 +498,8 @@ class ValeRunnerTest extends KernelTestBase {
     $environment = $this->freshEnvironment($root);
     $this->assertNull($environment->configPath());
     $reason = (string) $environment->unavailableReason();
-    $this->assertStringContainsString('The Vale configuration is not set', $reason);
-    $this->assertStringContainsString($config, $reason);
+    $this->assertStringContainsString('The Vale configuration is not set, and .vale.ini beside the web root', $reason);
+    $this->assertStringNotContainsString($this->valeDirectory, $reason);
     $this->setSetting('vale_config', FALSE);
     $this->assertStringStartsWith("The Vale configuration is not set. Set \$settings['vale_config']", (string) $this->freshEnvironment($root)->unavailableReason());
   }

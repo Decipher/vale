@@ -204,6 +204,8 @@ class ValeEnvironment {
   /**
    * Says why Vale cannot be run.
    *
+   * Content authors see the reason too, so it never holds a server path.
+   *
    * @return string|null
    *   The reason, or NULL when Vale can be run.
    */
@@ -211,7 +213,7 @@ class ValeEnvironment {
     if ($this->binary() === NULL) {
       $binary = Settings::get('vale_binary');
       if ($binary === NULL) {
-        return (string) $this->t("The Vale binary is not set, and @path does not exist or is not executable. Run vale:install to put it there, or set \$settings['vale_binary'] in settings.php.", ['@path' => $this->besideWebRoot(static::BINARY_PATH)]);
+        return (string) $this->t("The Vale binary is not set, and @file beside the web root does not exist or is not executable. Run vale:install to put it there, or set \$settings['vale_binary'] in settings.php.", ['@file' => static::BINARY_PATH]);
       }
       return (string) (is_string($binary)
         ? $this->t('The Vale binary set in settings.php does not exist or is not executable.')
@@ -220,7 +222,7 @@ class ValeEnvironment {
     if ($this->configPath() === NULL) {
       $config = Settings::get('vale_config');
       if ($config === NULL) {
-        return (string) $this->t("The Vale configuration is not set, and @path does not exist or cannot be read. Add a .vale.ini there, or set \$settings['vale_config'] in settings.php.", ['@path' => $this->besideWebRoot(static::CONFIG_PATH)]);
+        return (string) $this->t("The Vale configuration is not set, and @file beside the web root does not exist or cannot be read. Add a .vale.ini there, or set \$settings['vale_config'] in settings.php.", ['@file' => static::CONFIG_PATH]);
       }
       return (string) (is_string($config)
         ? $this->t('The Vale configuration set in settings.php does not exist or cannot be read.')
