@@ -40,8 +40,7 @@ class PublishState {
    * @param \Drupal\workspaces\WorkspaceManagerInterface|null $workspaceManager
    *   The workspace manager, when Workspaces is on.
    * @param \Drupal\workspaces\WorkspaceInformationInterface|null $workspaceInformation
-   *   The workspace information service. Drupal 11.3 offers it; earlier
-   *   versions have none, and there every publishable revision is tracked.
+   *   The workspace information service, when Workspaces is on.
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface|null $entityTypeManager
    *   The entity type manager, to load the revisions a host shows.
    */
@@ -125,8 +124,7 @@ class PublishState {
    *
    * A save of content a workspace tracks lands in the workspace, not Live.
    * Types it does not track, such as those an ignored workspace handler
-   * keeps out, still save straight to Live. Drupal before 11.3, which has
-   * no workspace information service, tracks every publishable revision.
+   * keeps out, still save straight to Live.
    *
    * @param \Drupal\Core\Entity\EntityPublishedInterface $entity
    *   The entity being saved.
@@ -135,13 +133,8 @@ class PublishState {
    *   TRUE when a workspace is active and it tracks the entity.
    */
   protected function isWorkspaceDraft(EntityPublishedInterface $entity): bool {
-    if (!$this->workspaceManager?->hasActiveWorkspace()) {
-      return FALSE;
-    }
-    if ($this->workspaceInformation instanceof WorkspaceInformationInterface) {
-      return $this->workspaceInformation->isEntitySupported($entity);
-    }
-    return $entity->getEntityType()->isRevisionable();
+    return $this->workspaceManager?->hasActiveWorkspace()
+      && $this->workspaceInformation?->isEntitySupported($entity);
   }
 
   /**

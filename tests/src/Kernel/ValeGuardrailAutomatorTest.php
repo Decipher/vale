@@ -76,7 +76,6 @@ class ValeGuardrailAutomatorTest extends KernelTestBase {
     $this->config('ai.settings')->set('default_providers.chat', ['provider_id' => 'vale_scripted', 'model_id' => 'rewriter'])->save();
 
     NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
-    // Node's own body field is another type on Drupal 10.
     FieldStorageConfig::create(['field_name' => 'field_text', 'entity_type' => 'node', 'type' => 'text_long'])->save();
     FieldConfig::create(['field_name' => 'field_text', 'entity_type' => 'node', 'bundle' => 'article', 'label' => 'Text'])->save();
   }

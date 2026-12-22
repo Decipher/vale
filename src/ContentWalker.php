@@ -16,6 +16,7 @@ use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\TypedData\TranslatableInterface;
 use Drupal\workspaces\WorkspaceManagerInterface;
+use Drupal\workspaces\WorkspaceTrackerInterface;
 
 /**
  * Lints stored content: a bundle, a workspace's changes, or everything.
@@ -68,10 +69,9 @@ class ContentWalker {
    *   The publish state service, which knows what a component is.
    * @param \Drupal\workspaces\WorkspaceManagerInterface|null $workspaceManager
    *   The workspace manager, when Workspaces is on.
-   * @param object|null $workspaceTracker
+   * @param \Drupal\workspaces\WorkspaceTrackerInterface|null $workspaceTracker
    *   The service that lists a workspace's tracked entities, when Workspaces
-   *   is on: workspaces.tracker from Drupal 11.3, workspaces.association
-   *   before. ValeServiceProvider picks it.
+   *   is on.
    */
   public function __construct(
     protected EntityTypeManagerInterface $entityTypeManager,
@@ -80,7 +80,7 @@ class ContentWalker {
     protected FieldLinter $fieldLinter,
     protected PublishState $publishState,
     protected ?WorkspaceManagerInterface $workspaceManager = NULL,
-    protected ?object $workspaceTracker = NULL,
+    protected ?WorkspaceTrackerInterface $workspaceTracker = NULL,
   ) {}
 
   /**
@@ -322,7 +322,7 @@ class ContentWalker {
    *   When Workspaces is off or the workspace does not exist.
    */
   public function workspace(string $workspace_id): array {
-    if (!$this->workspaceManager || !$this->workspaceTracker || !method_exists($this->workspaceTracker, 'getTrackedEntities')) {
+    if (!$this->workspaceManager || !$this->workspaceTracker) {
       throw new \InvalidArgumentException('The Workspaces module is not installed.');
     }
     if (!$this->entityTypeManager->getStorage('workspace')->load($workspace_id)) {

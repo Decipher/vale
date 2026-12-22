@@ -47,14 +47,9 @@ variables:
   # instances fail where Drupal.org fails.
   _PHPUNIT_CONCURRENT: 1
 
-# The Canvas tests and the Canvas code's static analysis need Canvas, which
-# needs Drupal 11.3 or later. It cannot be a development requirement in
-# composer.json, because the scaffold's Drupal 10 builds read that file too.
-# So each composer job on Drupal 11.3 or later adds it to its own copy first,
-# as scripts/assemble-canvas.sh does for a scaffold build. The AI module, for
-# ToolAiConnectorTest, and AI Agents, for AiAssistantRecipeTest, are added the
-# same way where they install: Drupal 10.5 or later, or 11.2 or later.
-# scripts/assemble-ai.sh does this for a scaffold build.
+# The tests use Canvas, the AI module, AI Agents and AI Deepchat. Each composer
+# job adds them to its own copy of composer.json, as scripts/assemble-canvas.sh
+# and scripts/assemble-ai.sh do for a scaffold build.
 .composer-base:
   before_script:
     # The template installs the newest Drush when the project names none.
@@ -62,34 +57,14 @@ variables:
     # versions before it. The next major jobs choose their own Drush below.
     - |
       if [[ $DRUPAL_CORE != main* ]]; then
-        composer require --dev --no-update --no-interaction 'drush/drush:^12 || ^13 || ^14'
+        composer require --dev --no-update --no-interaction 'drush/drush:^13.7.5 || ^14'
       fi
     - |
-      # The next major jobs name core's main branch, such as main-dev.
-      # A range such as ~11.0 resolves to the newest 11.x, so only its major
-      # version counts. An exact version must be 11.3 or later.
-      if [[ $DRUPAL_CORE == main* ]] || php -r '$c = $argv[1]; $v = preg_replace("/[^0-9.].*$/", "", ltrim($c, "~^v")); exit((strpbrk($c[0], "~^") !== FALSE ? (int) $v >= 11 : version_compare($v, "11.3", ">=")) ? 0 : 1);' "$DRUPAL_CORE"; then
-        composer require --dev --no-update --no-interaction 'drupal/canvas:^1.13'
-        echo "[canvas] Added Canvas for Drupal $DRUPAL_CORE."
-      else
-        echo "[canvas] Drupal $DRUPAL_CORE cannot run Canvas, so it is not added."
-      fi
-      # A range resolves to the newest release of its major, which installs it.
-      if [[ $DRUPAL_CORE == main* ]] || php -r '$c = $argv[1]; $v = preg_replace("/[^0-9.].*$/", "", ltrim($c, "~^v")); exit((strpbrk($c[0], "~^") !== FALSE ? (int) $v >= 10 : (version_compare($v, "10.5", ">=") && version_compare($v, "11", "<")) || version_compare($v, "11.2", ">=")) ? 0 : 1);' "$DRUPAL_CORE"; then
-        composer require --dev --no-update --no-interaction 'drupal/ai:^1.5@beta' 'drupal/ai_agents:^1.3' 'drupal/token:^1.15'
-        echo "[ai] Added the AI module and AI Agents for Drupal $DRUPAL_CORE."
-        # AI 1.6 deprecates its own copy of the AI Chatbot, for AI Deepchat.
-        # Both need Drupal 11.4 or later. Older versions get AI 1.5.
-        if [[ $DRUPAL_CORE == main* ]] || php -r '$c = $argv[1]; $v = preg_replace("/[^0-9.].*$/", "", ltrim($c, "~^v")); exit((strpbrk($c[0], "~^") !== FALSE ? (int) $v >= 11 : version_compare($v, "11.4", ">=")) ? 0 : 1);' "$DRUPAL_CORE"; then
-          composer require --dev --no-update --no-interaction 'drupal/ai_deepchat:^1.6'
-        fi
-        # Context Control Center, which ValeGuardrailAutomatorTest runs the
-        # guardrail with, does not install on the next major.
-        if [[ $DRUPAL_CORE != main* ]]; then
-          composer require --dev --no-update --no-interaction 'drupal/ai_context:^1.0'
-        fi
-      else
-        echo "[ai] Drupal $DRUPAL_CORE cannot run the AI module, so it is not added."
+      composer require --dev --no-update --no-interaction 'drupal/canvas:^1.13' 'drupal/ai:^1.6' 'drupal/ai_agents:^1.3' 'drupal/ai_deepchat:^1.6' 'drupal/token:^1.15'
+      # Context Control Center, which ValeGuardrailAutomatorTest runs the
+      # guardrail with, does not install on the next major.
+      if [[ $DRUPAL_CORE != main* ]]; then
+        composer require --dev --no-update --no-interaction 'drupal/ai_context:^1.0'
       fi
 
 # Coding standards and static analysis gate a merge, rather than warn.

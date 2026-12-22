@@ -94,18 +94,6 @@ class PublishStateTest extends UnitTestCase {
   }
 
   /**
-   * Tests the rule on cores with no workspace information service.
-   *
-   * Drupal before 11.3 tracks every publishable revision, so a
-   * revisionable type drafts and a type that cannot be tracked does not.
-   */
-  public function testWithoutWorkspaceInformation(): void {
-    $state = new PublishState(NULL, $this->manager(TRUE));
-    $this->assertFalse($state->isBeingPublished($this->node(TRUE)));
-    $this->assertTrue($state->isBeingPublished($this->node(FALSE)));
-  }
-
-  /**
    * Tests that Live keeps the usual publishing decision.
    */
   public function testOutsideWorkspace(): void {

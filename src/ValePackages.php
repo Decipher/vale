@@ -229,10 +229,9 @@ class ValePackages {
   protected function pack(array $files, string $label): string {
     $error = static fn (string $reason): \RuntimeException => new \RuntimeException(sprintf('The Vale %s zip could not be packed: %s', $label, $reason));
     $temporary = $this->fileSystem->tempnam('temporary://', 'vale');
-    // Drupal 10 types tempnam() as string|bool, so this asks for a string.
-    $path = is_string($temporary) ? $this->fileSystem->realpath($temporary) : FALSE;
+    $path = $temporary === FALSE ? FALSE : $this->fileSystem->realpath($temporary);
     if ($path === FALSE) {
-      if (is_string($temporary)) {
+      if ($temporary !== FALSE) {
         $this->fileSystem->unlink($temporary);
       }
       throw $error('no temporary file could be made.');

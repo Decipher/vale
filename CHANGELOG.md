@@ -36,6 +36,8 @@ and this project adheres to
 
 ### Changed
 
+- Vale needs Drupal 11.4 or later, or Drupal 12. Sites on Drupal 10, or on
+  Drupal 11.3 or earlier, stay on Vale 1.1.
 - [#3643006](https://www.drupal.org/project/vale/issues/3643006): The check
   endpoint's limits are in a new service, `vale.check_limiter`, and its field
   lookup and access check in `vale.field_check_access`, which the tools share.

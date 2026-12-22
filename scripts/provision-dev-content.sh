@@ -49,15 +49,13 @@ else
 fi
 
 # The findings button needs a Basic HTML editor that uses CKEditor 5. A site
-# without one keeps its formats as they are. Core before 10.4 and 11.1 adds
-# the button again on every run, so a toolbar that has it is left alone.
+# without one keeps its formats as they are. A toolbar that has the button is
+# left alone.
 editor="$PWD/recipes/dev_editor"
 if [ ! -d "$editor" ]; then
   :
 elif ! make drush CMD='config:get editor.editor.basic_html editor' 2>/dev/null | grep -q ': ckeditor5$'; then
   echo "[dev-content] No Basic HTML editor that uses CKEditor 5; the findings button was not added."
-elif make drush CMD='config:get editor.editor.basic_html settings.toolbar.items' 2>/dev/null | grep -q -- '- valeFindings$'; then
-  echo "[dev-content] The Basic HTML editor already has the findings button."
 else
   echo "[dev-content] Applying $editor"
   make drush CMD="recipe:apply '$editor'"

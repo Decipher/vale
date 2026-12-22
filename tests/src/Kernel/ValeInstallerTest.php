@@ -357,8 +357,7 @@ class ValeInstallerTest extends KernelTestBase {
    *   The file system.
    */
   protected function failingFileSystem(string $step): FileSystemInterface {
-    // Drupal 10.3 also takes a logger. A third argument is ignored on 11.
-    return new class($step, $this->container->get('stream_wrapper_manager'), Settings::getInstance(), $this->container->get('logger.channel.file')) extends FileSystem {
+    return new class($step, $this->container->get('stream_wrapper_manager'), Settings::getInstance()) extends FileSystem {
 
       /**
        * Constructs the file system.

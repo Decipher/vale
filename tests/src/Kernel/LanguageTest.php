@@ -485,12 +485,8 @@ class LanguageTest extends KernelTestBase {
     $this->assertSame('Vale languages', (string) $requirement['title']);
     $this->assertSame('Each value is checked in the language of its translation.', $requirement['description']);
 
-    // Both hooks give the enum where it exists, and the integer before it.
-    $this->container->get('module_handler')->loadInclude('vale', 'install');
-    $this->assertSame(enum_exists(RequirementSeverity::class) ? RequirementSeverity::OK : 0, vale_requirements('runtime')['vale_languages']['severity']);
-    if (class_exists(RequirementSeverity::class)) {
-      $this->assertSame(RequirementSeverity::OK, $hooks->runtime()['vale_languages']['severity']);
-    }
+    // The hook gives the severity as an enum.
+    $this->assertSame(RequirementSeverity::OK, $hooks->runtime()['vale_languages']['severity']);
 
     // A site with only English needs nothing more.
     ConfigurableLanguage::load('fr')?->delete();

@@ -8,9 +8,9 @@
 # them. It also enables the Anthropic provider when the build has it. The
 # provider's key is added by hand after provisioning.
 #
-# No-ops without AI Agents, on a core where tool_ai_connector cannot load,
-# with a Drush that has no recipe:apply, or with DEV_AI set to
-# 0/false/no/off. The current working directory is the project root.
+# No-ops without AI Agents, on a core where tool_ai_connector cannot load, or
+# with DEV_AI set to 0/false/no/off. The current working directory is the
+# project root.
 
 set -eu
 
@@ -31,11 +31,6 @@ if grep -Eq 'function execute\(\?object' build/web/core/lib/Drupal/Core/Executab
 fi
 
 recipe="$PWD/recipes/dev_ai_chatbot"
-# The Drush on a Drupal 10 build has no recipe:apply.
-if ! make drush CMD='help recipe:apply' >/dev/null 2>&1; then
-  echo "[dev-ai] Drush does not provide recipe:apply; the chatbot was not added."
-  exit 0
-fi
 
 echo "[dev-ai] Applying $recipe"
 make drush CMD="recipe:apply '$recipe'"

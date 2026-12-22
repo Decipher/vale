@@ -17,8 +17,6 @@
 declare(strict_types=1);
 
 use DrupalFinder\DrupalFinderComposerRuntime;
-use DrupalRector\Rector\PHPUnit\PhpUnitAddRunTestsInSeparateProcessesAttributeRector;
-use DrupalRector\Rector\PHPUnit\PhpUnitTestAnnotationToAttributeRector;
 use DrupalRector\Set\DrupalSetProvider;
 use Rector\CodeQuality\Rector\Class_\CompleteDynamicPropertiesRector;
 use Rector\CodeQuality\Rector\ClassMethod\InlineArrayReturnAssignRector;
@@ -56,10 +54,7 @@ if (!is_dir($cache_dir)) {
 
 return RectorConfig::configure()
   ->withSkip([
-    // Specific rules to skip based on project coding standards. Rector only
-    // registers `AddOverrideAttributeToOverriddenMethodsRector` on the version
-    // resolved for Drupal 10 builds and warns that the entry is unused on
-    // newer ones, so it stays listed to cover both.
+    // Specific rules to skip based on project coding standards.
     AddOverrideAttributeToOverriddenMethodsRector::class,
     CatchExceptionNameMatchingTypeRector::class,
     ChangeSwitchToMatchRector::class,
@@ -78,11 +73,6 @@ return RectorConfig::configure()
     RenameVariableToMatchNewTypeRector::class,
     SimplifyEmptyCheckOnEmptyArrayRector::class,
     StringClassNameToClassConstantRector::class,
-    // PHPUnit attributes do not exist in the PHPUnit 10 that Drupal 10 ships,
-    // so a converted test runs with no group. Keep the doc-comment
-    // annotations, which both majors understand.
-    PhpUnitAddRunTestsInSeparateProcessesAttributeRector::class,
-    PhpUnitTestAnnotationToAttributeRector::class,
     // Directories to skip.
     '*/node_modules/*',
   ])

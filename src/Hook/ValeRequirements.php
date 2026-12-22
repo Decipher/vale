@@ -49,10 +49,6 @@ class ValeRequirements {
   /**
    * Builds the requirement without its severity.
    *
-   * Drupal 11.2 replaced the severity constants with an enum. The OOP hook
-   * gives the enum and the legacy hook gives the integer, so this only says
-   * whether Vale is available.
-   *
    * @return array{title: \Drupal\Core\StringTranslation\TranslatableMarkup, value: string, description: string|array<string, mixed>, severity: bool}
    *   The requirement, with severity TRUE when Vale is available. When the
    *   styles hold rules, the description is a render array that varies by
@@ -91,8 +87,8 @@ class ValeRequirements {
    * Builds the requirement for the site's languages.
    *
    * @return array{title: \Drupal\Core\StringTranslation\TranslatableMarkup, value: string, description: string, severity: int}
-   *   The requirement. Its severity is 0 for OK and 1 for a warning, which
-   *   are the values of both the enum and the older constants.
+   *   The requirement. Its severity is a value of RequirementSeverity: 0 for
+   *   OK and 1 for a warning.
    */
   public function languageRequirement(): array {
     $status = $this->environment->languageStatus();
@@ -108,9 +104,8 @@ class ValeRequirements {
    * Builds the requirement for Vale's browser build.
    *
    * @return array{title: \Drupal\Core\StringTranslation\TranslatableMarkup, value: string, description: string, severity: int}
-   *   The requirement. Its severity is -1 for information, 0 for OK and 1
-   *   for a warning, which are the values of both the enum and the older
-   *   constants.
+   *   The requirement. Its severity is a value of RequirementSeverity: -1
+   *   for information, 0 for OK and 1 for a warning.
    */
   public function wasmRequirement(): array {
     $status = $this->environment->wasmStatus();

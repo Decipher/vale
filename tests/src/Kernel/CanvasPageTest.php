@@ -40,9 +40,9 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 /**
  * Tests checking the text in the component tree of Canvas pages.
  *
- * Canvas needs Drupal 11.3 or later, so the test is skipped where it is not
- * installed or cannot run. Canvas's own kernel test base class cannot be used
- * for the same reason: the class must load where Canvas is missing.
+ * The test is skipped where Canvas is not installed. Canvas's own kernel test
+ * base class cannot be used for the same reason: the class must load where
+ * Canvas is missing.
  *
  * @group vale
  * @runTestsInSeparateProcesses
@@ -99,9 +99,6 @@ final class CanvasPageTest extends KernelTestBase {
    * {@inheritdoc}
    */
   protected function setUp(): void {
-    if (version_compare(\Drupal::VERSION, '11.3', '<')) {
-      $this->markTestSkipped('Canvas needs Drupal 11.3 or later.');
-    }
     if (!InstalledVersions::isInstalled('drupal/canvas')) {
       $this->markTestSkipped('Canvas is not installed.');
     }

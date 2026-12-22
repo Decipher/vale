@@ -1,4 +1,4 @@
-# Drush 12 to 14 do not read core's src/Command, so they find vale's
+# Drush 13 and 14 do not read core's src/Command, so they find vale's
 # commands here. Core's dr and Drush 15 find the same classes by their
 # #[AsCommand] attribute.
 services:

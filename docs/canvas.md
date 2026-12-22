@@ -1,7 +1,7 @@
 # Canvas pages
 
 How the text in the components of [Canvas](https://www.drupal.org/project/canvas)
-pages is checked. It needs Canvas 1.13 or later, on Drupal 11.3 or later.
+pages is checked. It needs Canvas 1.13 or later.
 
 A Canvas page keeps its text in the props of its components, not in text
 fields, and Canvas pages have no **Manage fields**. So they have a settings

@@ -14,7 +14,6 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\Tests\vale\Traits\ValeContentTrait;
 use Drupal\Tests\vale\Traits\ValeTestTrait;
 use Drupal\Tests\workspaces\Kernel\WorkspaceTestTrait;
-use Drupal\workspaces\WorkspaceInformation;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -184,9 +183,6 @@ class WorkspaceValidationTest extends KernelTestBase {
    * drafting into a workspace that would never publish it.
    */
   public function testUntrackedTypeStillRefusedInWorkspace(): void {
-    if (!class_exists(WorkspaceInformation::class)) {
-      $this->markTestSkipped('Workspace information arrives in Drupal 11.3.');
-    }
     $this->config('vale.settings')->set('publish_only', TRUE)->save();
     \Drupal::state()->set('vale_test_nodes_not_tracked', TRUE);
     $this->container->get('kernel')->rebuildContainer();

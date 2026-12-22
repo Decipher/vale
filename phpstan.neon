@@ -35,22 +35,5 @@ parameters:
         - '#.* no value type specified in iterable type array#'
         - '#.* has no return type specified#'
       reportUnmatched: false
-    -
-      # PHP resolves attribute classes lazily and PHPUnit 9.6 reads doc-comment
-      # metadata, so these are inert rather than broken on a Drupal 10 build.
-      # Rector writes them from the Drupal 11 set.
-      messages:
-        - '#^Attribute class PHPUnit\\Framework\\Attributes\\.+ does not exist\.$#'
-      reportUnmatched: false
-    -
-      # Hook classes use Drupal 11's #[Hook] attribute, and Drupal 10 calls
-      # them through the #[LegacyHook] functions instead. The attribute is
-      # resolved lazily, and RequirementSeverity is only read on Drupal 11.2
-      # and later, where hook_runtime_requirements() runs.
-      messages:
-        - '#^Attribute class Drupal\\Core\\Hook\\Attribute\\(Hook|LegacyHook|LegacyRequirementsHook) does not exist\.$#'
-        - '#^Access to constant (OK|Warning) on an unknown class Drupal\\Core\\Extension\\Requirement\\RequirementSeverity\.$#'
-        - '#^Call to static method from\(\) on an unknown class Drupal\\Core\\Extension\\Requirement\\RequirementSeverity\.$#'
-      reportUnmatched: false
 
   reportUnmatchedIgnoredErrors: false

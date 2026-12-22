@@ -60,7 +60,8 @@ Submit bug reports and feature suggestions, or track changes in the
 ## Requirements
 
 - PHP 8.3 or later
-- Drupal 10.3, 11 or 12
+- Drupal 11.4 or later, or Drupal 12. For Drupal 10.3 to 11.3, use
+  Vale 1.1.
 - Vale 3, on every web server and in the CLI container, with the styles your
   `.vale.ini` uses. Checking languages other than English needs Vale 3.27.0
   or later.
@@ -75,12 +76,12 @@ None are required. These are supported when they are installed:
   (core): a workspace's changes can be checked before they are published.
 - [Paragraphs](https://www.drupal.org/project/paragraphs): opted-in fields on
   paragraphs are checked, and publishing a page checks its paragraphs.
-- [Canvas](https://www.drupal.org/project/canvas) 1.13 or later, on Drupal
-  11.3 or later: the text in the components of Canvas pages can be checked.
-  See [Canvas pages](docs/canvas.md).
-- [Tool API](https://www.drupal.org/project/tool) 1.0.0-beta12 or later, on
-  Drupal 10.5 or later: the Vale tools submodule offers Vale to AI agents and
-  MCP clients. See [Tools for AI agents and MCP clients](docs/tools.md).
+- [Canvas](https://www.drupal.org/project/canvas) 1.13 or later: the text
+  in the components of Canvas pages can be checked. See
+  [Canvas pages](docs/canvas.md).
+- [Tool API](https://www.drupal.org/project/tool) 1.0.0-beta12 or later:
+  the Vale tools submodule offers Vale to AI agents and MCP clients. See
+  [Tools for AI agents and MCP clients](docs/tools.md).
 - [AI](https://www.drupal.org/project/ai) 1.5 or later: the Vale AI submodule
   checks AI answers as a guardrail. See
   [A guardrail for AI responses](docs/guardrail.md).
@@ -94,7 +95,7 @@ None are required. These are supported when they are installed:
    vendor/bin/dr en vale
    ```
 
-   `dr en` comes with Drush 15. With Drush 12, 13 or 14, run `drush en vale`.
+   `dr en` comes with Drush 15. With Drush 13 or 14, run `drush en vale`.
 
 2. Install Vale:
 
@@ -240,7 +241,7 @@ does.
 ### Command line
 
 The commands run under core's `dr`, such as `vendor/bin/dr vale:lint`. On a
-Drupal version without `dr`, run them with Drush 12, 13 or 14 instead, such
+Drupal version without `dr`, run them with Drush 13 or 14 instead, such
 as `drush vale:lint`. They take the same arguments and options either way.
 
 `dr vale:lint` checks stored content, such as every page with
@@ -357,10 +358,9 @@ unchecked deploy does not pass. To refuse the save as well, set
 
 **Q: Does it check Canvas pages?**
 
-**A:** Yes, with Canvas 1.13 or later on Drupal 11.3 or later. Turn it on
-on the **Canvas** tab of the settings, as [Canvas pages](docs/canvas.md)
-describes. Node
-fields that Canvas renders through a content template are checked as fields.
+**A:** Yes, with Canvas 1.13 or later. The **Canvas** tab of the settings
+turns it on, as [Canvas pages](docs/canvas.md) describes. Node fields that
+Canvas renders through a content template are checked as fields.
 
 **Q: How much does the result cache hold?**
 

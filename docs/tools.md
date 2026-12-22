@@ -151,12 +151,10 @@ drush recipe modules/contrib/vale/recipes/vale_ai_assistant
 ```
 
 [AI Deepchat](https://www.drupal.org/project/ai_deepchat) provides the AI
-Chatbot and needs Drupal 11.4 or later. On an older Drupal, leave it out: AI
-1.5 has its own copy.
+Chatbot.
 
-`drush recipe` needs Drush 13 or later, and Drush 13.7.5 or later on Drupal
-11.4. With an older Drush, such as Drush 12 on Drupal 10, run core's own
-command from the web root:
+`drush recipe` needs Drush 13.7.5 or later. With an older Drush, run core's
+own command from the web root:
 
 ```sh
 php core/scripts/drupal recipe modules/contrib/vale/recipes/vale_ai_assistant
@@ -195,7 +193,7 @@ The tools were tested with these versions. The Tool API is in beta, its
 later versions can change how the tools are offered.
 
 - Tool API 1.0.0-beta12
-- AI 1.5.3, with the Tool API's `tool_ai_connector`, on Drupal 10 and 11.
+- AI 1.5.3, with the Tool API's `tool_ai_connector`, on Drupal 11.
   The connector does not load on Drupal 12
 - AI Agents 1.3.6, for the `vale_ai_assistant` recipe
 - The AI Chatbot with the Anthropic provider 1.2.2 and Claude Sonnet 5.5, by

@@ -91,8 +91,6 @@ class EditingFindingsTest extends ValeFunctionalJavascriptTestBase {
    */
   public function testFindingsList(): void {
     $this->drupalGet('node/add/page');
-    // Drupal 10 types assertSession() as the plain WebAssert.
-    /** @var \Drupal\FunctionalJavascriptTests\WebDriverWebAssert $session */
     $session = $this->assertSession();
     $page = $this->getSession()->getPage();
     $list = '.form-item-field-text-0-value + .vale-findings';
@@ -194,8 +192,6 @@ class EditingFindingsTest extends ValeFunctionalJavascriptTestBase {
    */
   public function testEditorWithoutPlugin(): void {
     $this->drupalGet('node/add/page');
-    // Drupal 10 types assertSession() as the plain WebAssert.
-    /** @var \Drupal\FunctionalJavascriptTests\WebDriverWebAssert $session */
     $session = $this->assertSession();
     $this->assertNotNull($session->waitForElement('css', '.form-item-field-basic-0-value .ck-editor__editable'));
     $list = '.form-item-field-basic-0-value + .vale-findings';
@@ -241,8 +237,6 @@ class EditingFindingsTest extends ValeFunctionalJavascriptTestBase {
    */
   public function testCkeditorMarks(): void {
     $this->drupalGet('node/add/page');
-    // Drupal 10 types assertSession() as the plain WebAssert.
-    /** @var \Drupal\FunctionalJavascriptTests\WebDriverWebAssert $session */
     $session = $this->assertSession();
     $this->assertNotNull($session->waitForElement('css', '.form-item-field-rich-0-value .ck-editor__editable'));
     $this->editor("editor.setData('<p>This is <strong>very</strong> good, really.</p>');");

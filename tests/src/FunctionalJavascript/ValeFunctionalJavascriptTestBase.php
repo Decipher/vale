@@ -6,8 +6,6 @@ namespace Drupal\Tests\vale\FunctionalJavascript;
 
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
-use WebDriver\Service\CurlService;
-use WebDriver\ServiceFactory;
 
 /**
  * Base class for Vale JavaScript functional tests.
@@ -54,20 +52,6 @@ abstract class ValeFunctionalJavascriptTestBase extends WebDriverTestBase {
 
     putenv('SIMPLETEST_BASE_URL=http://' . $host . ':' . $port);
     parent::setUp();
-  }
-
-  /**
-   * {@inheritdoc}
-   *
-   * Drupal 10's driver sends its requests through core's
-   * WebDriverCurlService, and current Chrome answers those with a 400. Drupal
-   * 11 uses the WebDriver library's own curl service, so this does the same
-   * on Drupal 10. On Drupal 11 it changes nothing.
-   */
-  protected function getDefaultDriverInstance() {
-    $driver = parent::getDefaultDriverInstance();
-    ServiceFactory::getInstance()->setServiceClass('service.curl', CurlService::class);
-    return $driver;
   }
 
   /**

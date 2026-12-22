@@ -9,7 +9,7 @@
  *
  * It is plain JavaScript, so it needs no build step. It takes the CKEditor 5
  * classes from the build that Drupal core ships: the UMD bundle on Drupal 12
- * and later, the DLL on Drupal 10 and 11.
+ * and later, the DLL on Drupal 11.
  *
  * The marks are advice. The save still checks every value on the server.
  */
@@ -17,7 +17,7 @@
 ((Drupal, CKEditor5, ValeText) => {
   // Drupal 12 deprecates CKEditor5.dll() and Drupal 13 removes it. Check for
   // Plugin, not only the global, because the CKEditor 4 module also sets
-  // window.CKEDITOR on Drupal 10.
+  // window.CKEDITOR.
   // @see https://www.drupal.org/node/3581531
   const { Plugin, ButtonView } = window.CKEDITOR?.Plugin
     ? window.CKEDITOR
@@ -129,13 +129,9 @@
         return;
       }
 
-      // The selection lists only the marker groups it is told to watch, in
-      // the CKEditor 5 that Drupal 10.3 ships. Without this, moving the
-      // caret into a finding opens no card.
-      const { selection } = editor.model.document;
-      if (typeof selection.observeMarkers === 'function') {
-        selection.observeMarkers('vale');
-      }
+      // The selection lists only the marker groups it is told to watch.
+      // Without this, moving the caret into a finding opens no card.
+      editor.model.document.selection.observeMarkers('vale');
 
       editor.conversion.for('editingDowncast').markerToHighlight({
         model: 'vale',

@@ -11,10 +11,7 @@ config:
     block.block.vale_style_editor:
       placeBlockInAdminTheme:
         id: vale_style_editor
-        # Drupal 10 reads the region from a map of themes only.
-        region:
-          claro: content
-        default_region: content
+        region: content
         weight: -100
         plugin: ai_deepchat_block
         settings:
@@ -23,7 +20,7 @@ config:
           label_display: '0'
           provider: ai_chatbot
           bot_name: 'Vale style editor'
-          bot_image: /modules/contrib/ai/modules/ai_chatbot/assets/ai-icon-gradient.svg
+          bot_image: /modules/contrib/ai_deepchat/assets/ai-icon-gradient.svg
           use_username: 0
           default_username: ''
           use_avatar: 0

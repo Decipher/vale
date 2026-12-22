@@ -49,12 +49,11 @@ services:
       - '@datetime.time'
       - '@logger.channel.vale'
   Drupal\vale\ValeRunnerInterface: '@vale.runner'
-  # Hook classes. Drupal 11.1 and later register these by themselves.
-  # Drupal 10 does not, and its procedural hooks in vale.module and
-  # vale.install fetch them from here.
-  Drupal\vale\Hook\ValeRequirements:
-    autowire: true
+  # Drupal registers the hook classes in src/Hook by itself. These two are
+  # also fetched outside a hook, so they are defined here too.
   Drupal\vale\Hook\ValeFieldUiHooks:
+    autowire: true
+  Drupal\vale\Hook\ValeFormHooks:
     autowire: true
   vale.field_linter:
     class: Drupal\vale\FieldLinter
@@ -109,16 +108,6 @@ services:
       - '@vale.alert_collector'
     tags:
       - { name: event_subscriber }
-  Drupal\vale\Hook\ValeEntityHooks:
-    autowire: true
-  Drupal\vale\Hook\ValeHelpHooks:
-    autowire: true
-  Drupal\vale\Hook\ValeFormHooks:
-    autowire: true
-  Drupal\vale\Hook\ValeWidgetHooks:
-    autowire: true
-  Drupal\vale\Hook\ValeViewsHooks:
-    autowire: true
   vale.content_walker:
     class: Drupal\vale\ContentWalker
     arguments:
@@ -128,8 +117,7 @@ services:
       - '@vale.field_linter'
       - '@vale.publish_state'
       - '@?workspaces.manager'
-      # The workspace tracker is set by ValeServiceProvider.
-      - null
+      - '@?workspaces.tracker'
   Drupal\vale\ContentWalker: '@vale.content_walker'
   vale.installer:
     class: Drupal\vale\ValeInstaller

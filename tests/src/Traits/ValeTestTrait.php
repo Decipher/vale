@@ -89,9 +89,6 @@ trait ValeTestTrait {
   /**
    * Narrows a created user to a user.
    *
-   * Drupal 10 types drupalCreateUser() as User|false and Drupal 11 types it
-   * as UserInterface, so a plain assertion fails static analysis on one.
-   *
    * @param mixed $account
    *   The created user.
    *

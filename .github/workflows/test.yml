@@ -23,10 +23,6 @@ jobs:
 
       matrix:
         include:
-          - name: lint-d10
-            php-version: 8.4
-            drupal-version: 10
-
           - name: lint-d11
             php-version: 8.5
             drupal-version: 11
@@ -127,14 +123,6 @@ jobs:
 
       matrix:
         include:
-          - name: test-php-min-d10-stable
-            php-version: 8.3
-            drupal-version: 10
-
-          - name: test-php-max-d10-stable
-            php-version: 8.4
-            drupal-version: 10
-
           - name: test-php-min-d11-stable
             php-version: 8.3
             drupal-version: 11
@@ -145,7 +133,7 @@ jobs:
 
           - name: test-php-min-d11-legacy
             php-version: 8.3
-            drupal-version: 11.1.0
+            drupal-version: 11.4.0
 
           - name: test-php-max-d11-canary
             php-version: 8.5
@@ -298,12 +286,9 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-      # Drupal 10 runs PHPUnit 9, whose report records no hits for this
-      # module's tests, which run in separate processes. Uploading it would
-      # mark covered lines as missed, so only the Drupal 11 jobs upload.
       - name: Upload coverage report to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
-        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && env.CODECOV_TOKEN != '' && !startsWith(matrix.drupal-version, '10') }}
+        if: ${{ env.CI_IS_PHPUNIT_RUNNER == 'true' && env.CODECOV_TOKEN != '' }}
         with:
           directory: ./.logs/coverage
           fail_ci_if_error: true
