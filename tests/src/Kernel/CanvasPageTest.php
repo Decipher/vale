@@ -91,6 +91,7 @@ final class CanvasPageTest extends KernelTestBase {
     'user',
     'vale',
     'vale_canvas_test',
+    'vale_test',
     'views',
   ];
 
@@ -465,6 +466,21 @@ final class CanvasPageTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a refused publish does not quote a tree the user may not view.
+   *
+   * An author can write a component instance's label, so it is left out too.
+   */
+  public function testPublishOnlyHiddenTree(): void {
+    $this->config('vale.settings')->set('publish_only', TRUE)->save();
+    $this->enableCanvas();
+    $this->container->get('state')->set('vale_test_hidden_field', 'canvas_page.components');
+    $this->assertSame(
+      ['' => 'Components: Demo.Very (line 1). You do not have access to view this text.'],
+      $this->valeViolations($this->page()->validate()),
+    );
+  }
+
+  /**
    * Tests a JSON:API PATCH that only publishes a page.
    *
    * JSON:API drops field violations for fields a PATCH does not name. So the
@@ -523,6 +539,17 @@ final class CanvasPageTest extends KernelTestBase {
     $this->workspaces['stage']->publish();
     $warnings = array_map(strval(...), $this->container->get('messenger')->all()['warning'] ?? []);
     $this->assertStringStartsWith('Page "Opening hours", Components &gt; Notice &gt; heading: Demo.Very:', $warnings[0]);
+
+    // A tree the user may not view is not quoted.
+    $this->switchToWorkspace('stage');
+    $this->page()->save();
+    $this->switchToLive();
+    $this->container->get('messenger')->deleteAll();
+    $this->container->get('state')->set('vale_test_hidden_field', 'canvas_page.components');
+    $this->container->get('entity_type.manager')->getAccessControlHandler('canvas_page')->resetCache();
+    $this->workspaces['stage']->publish();
+    $warnings = array_map(strval(...), $this->container->get('messenger')->all()['warning'] ?? []);
+    $this->assertSame('Page "Opening hours", Components: Demo.Very (line 1). You do not have access to view this text.', $warnings[0]);
   }
 
   /**

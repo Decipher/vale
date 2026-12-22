@@ -46,6 +46,12 @@ final readonly class Finding {
    * @param string $componentLabel
    *   For a value in a Canvas component tree, the component instance's
    *   label. Otherwise an empty string.
+   * @param bool $viewable
+   *   FALSE when the current user may not view the text. Only
+   *   ContentWalker::workspace() checks that. It is not stored.
+   * @param bool $named
+   *   FALSE when the current user may not view the title of the top-level
+   *   entity. Only ContentWalker::workspace() checks that. It is not stored.
    */
   public function __construct(
     public string $entityType,
@@ -61,6 +67,8 @@ final readonly class Finding {
     public string $component = '',
     public string $prop = '',
     public string $componentLabel = '',
+    public bool $viewable = TRUE,
+    public bool $named = TRUE,
   ) {}
 
   /**

@@ -188,8 +188,16 @@ class WorkspacePublishSubscriber implements EventSubscriberInterface {
         '@part' => $where,
       ]);
     }
+    if (!$finding->named) {
+      // The user may not view the title, so the id names the content.
+      $root = $finding->root();
+      $where = $this->t('@type @id', $this->findingMessage->entity($root['entity_type'], $root['bundle'], '') + ['@id' => $root['id']]);
+    }
     if (!$finding->alert instanceof Alert) {
       return $this->t('@where, @field: Vale could not check this text. @reason', ['@where' => $where] + $this->findingMessage->unchecked($this->fieldLabel($finding), $finding->reason));
+    }
+    if (!$finding->viewable) {
+      return $this->t('@where, @field: @rule (line @line). You do not have access to view this text.', ['@where' => $where] + $this->findingMessage->hidden($this->fieldLabel($finding), $finding->alert));
     }
     return $this->t('@where, @field: @rule: @message (line @line: "@match")', ['@where' => $where] + $this->findingMessage->alert($this->fieldLabel($finding), $finding->alert));
   }
@@ -205,7 +213,9 @@ class WorkspacePublishSubscriber implements EventSubscriberInterface {
    */
   protected function fieldLabel(Finding $finding): string {
     $definition = $this->entityFieldManager->getFieldDefinitions($finding->entityType, $finding->bundle)[$finding->field] ?? NULL;
-    return $finding->place($definition ? (string) $definition->getLabel() : $finding->field);
+    $label = $definition ? (string) $definition->getLabel() : $finding->field;
+    // An author can write a component instance's label, so it is hidden too.
+    return $finding->viewable ? $finding->place($label) : $label;
   }
 
 }
