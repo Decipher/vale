@@ -84,7 +84,9 @@ class ScriptedProvider extends EchoProvider {
       $answer = substr($answer, 5);
       self::$slots ??= new DatabaseLockBackend($this->database);
       for ($i = 0; $i < CheckLimiter::SLOTS; $i++) {
-        self::$slots->acquire('vale.check.' . $i);
+        if (!self::$slots->acquire('vale.check.' . $i)) {
+          throw new \LogicException('Another request holds a Vale slot.');
+        }
       }
     }
     return new ChatOutput(new ChatMessage('assistant', $answer), [], []);
