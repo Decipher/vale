@@ -33,7 +33,7 @@ variables:
   # need, declare Drupal 12 support yet. vale does not need them at runtime,
   # so the next major jobs install them anyway. The AI module is left out:
   # only its 1.6 betas run on Drupal 12, and this makes Composer pick one.
-  _LENIENT_ALLOW_LIST: 'paragraphs,entity_reference_revisions,canvas,tool,ai_ckeditor,ai_content_suggestions,ai_logging,ai_translate,ai_validations,ai_agents,modeler_api,field_widget_actions,field_validation,mcp_server,mcp_server_tool_bridge'
+  _LENIENT_ALLOW_LIST: 'paragraphs,entity_reference_revisions,canvas,tool,ai_ckeditor,ai_content_suggestions,ai_logging,ai_translate,ai_validations,ai_agents,modeler_api,field_widget_actions,field_validation'
   # The phpunit binary (_PHPUNIT_CONCURRENT: 0) loads phpunit.xml from the
   # project root. That file is the scaffold config for local and GitHub runs.
   # This flag points the binary at the DrupalCI config instead.
