@@ -71,6 +71,42 @@ class ValeEnvironment {
   public const string BROWSER_STYLES_PATH = '/styles';
 
   /**
+   * The rules that are part of Vale itself, which all report as errors.
+   *
+   * Vale has no command that lists these, so they are listed here. A rule
+   * Vale adds later is still listed when the configuration names it, but
+   * without a description.
+   *
+   * @var array<string, array{level: string, message: string, description: string, link: string}>
+   */
+  protected const array BUILT_IN = [
+    'Vale.Avoid' => [
+      'level' => Alert::ERROR,
+      'message' => "Avoid using '%s'.",
+      'description' => "Reports the terms the site's vocabulary rejects.",
+      'link' => 'https://docs.vale.sh/keys/vocabularies',
+    ],
+    'Vale.Repetition' => [
+      'level' => Alert::ERROR,
+      'message' => "'%s' is repeated!",
+      'description' => 'Reports a word that is repeated, such as "the the".',
+      'link' => 'https://docs.vale.sh/topics/styles#the-built-in-style',
+    ],
+    'Vale.Spelling' => [
+      'level' => Alert::ERROR,
+      'message' => "Did you really mean '%s'?",
+      'description' => 'Checks spelling, with any dictionaries the styles directory holds.',
+      'link' => 'https://docs.vale.sh/checks/spelling',
+    ],
+    'Vale.Terms' => [
+      'level' => Alert::ERROR,
+      'message' => "Use '%s' instead of '%s'.",
+      'description' => "Reports a term the site's vocabulary accepts that is written in another case.",
+      'link' => 'https://docs.vale.sh/keys/vocabularies',
+    ],
+  ];
+
+  /**
    * The fingerprint for this request, once it has been worked out.
    */
   protected ?string $fingerprint = NULL;
@@ -633,18 +669,16 @@ class ValeEnvironment {
   }
 
   /**
-   * Gives the directories Vale loads styles from.
+   * Gives the styles directories and built-in rules "vale ls-config" reports.
    *
-   * These come from Vale itself, through "vale ls-config", so they match what
-   * Vale resolves from the configuration's StylesPath.
-   *
-   * @return string[]
-   *   The directories that exist.
+   * @return array{paths: string[], builtin: string[]}|null
+   *   The styles directories that exist and the built-in rules the
+   *   configuration can run, or NULL when the listing fails.
    */
-  public function stylesPaths(): array {
+  protected function listing(): ?array {
     $config = $this->configPath();
     if ($this->binary() === NULL || $config === NULL) {
-      return [];
+      return NULL;
     }
     $cid = $this->stylesPathsCid($config);
     if ($cached = $this->cache->get($cid)) {
@@ -656,17 +690,94 @@ class ValeEnvironment {
     }
     catch (ProcessException) {
       // A run that timed out or could not start is not cached.
-      return [];
+      return NULL;
     }
     $listing = $process->isSuccessful() ? json_decode($process->getOutput(), TRUE) : NULL;
     if (!is_array($listing) || !is_array($listing['Paths'] ?? NULL)) {
       // No paths are known, so no rules are known. A failed listing is not
       // cached, so a style change is not missed for an hour.
-      return [];
+      return NULL;
     }
-    $paths = array_values(array_filter($listing['Paths'], static fn (mixed $path): bool => is_string($path) && is_dir($path)));
-    $this->cache->set($cid, $paths, $this->time->getRequestTime() + static::PROBE_LIFETIME);
-    return $paths;
+    $data = [
+      'paths' => array_values(array_filter($listing['Paths'], static fn (mixed $path): bool => is_string($path) && is_dir($path))),
+      'builtin' => static::builtInRules($listing),
+    ];
+    $this->cache->set($cid, $data, $this->time->getRequestTime() + static::PROBE_LIFETIME);
+    return $data;
+  }
+
+  /**
+   * Finds the built-in rules a configuration can run.
+   *
+   * Vale's own style, "Vale", has no rule files. Each section is checked on
+   * its own, as are files that match no section. For each rule, this method
+   * uses the first setting it finds, in this order:
+   * - The section's YES or NO for the rule.
+   * - The section's "Vale = YES" or "Vale = NO".
+   * - The same two in the global settings.
+   * - BasedOnStyles, where a section's list replaces the global one.
+   *
+   * Vale.Terms and Vale.Avoid need a vocabulary to check anything. A Vale
+   * rule missing from BUILT_IN is listed only when the configuration names
+   * it.
+   *
+   * A file that matches two sections takes the settings of both. This method
+   * does not combine them, so a rule that one section runs is listed even
+   * when another section turns it off for the same files. Listing a rule that
+   * never runs is the lesser error: leaving out a rule that runs would hide
+   * it from the field form.
+   *
+   * @param array<mixed> $listing
+   *   The decoded output of "vale ls-config".
+   *
+   * @return string[]
+   *   The rule names.
+   */
+  protected static function builtInRules(array $listing): array {
+    $global_styles = is_array($listing['GBaseStyles'] ?? NULL) ? $listing['GBaseStyles'] : [];
+    $global_checks = is_array($listing['GChecks'] ?? NULL) ? $listing['GChecks'] : [];
+    $section_styles = is_array($listing['SBaseStyles'] ?? NULL) ? $listing['SBaseStyles'] : [];
+    $section_checks = is_array($listing['SChecks'] ?? NULL) ? $listing['SChecks'] : [];
+    // Files no section matches use the global settings alone.
+    $scopes = [[$global_styles, []]];
+    foreach (array_unique(array_merge(array_keys($section_styles), array_keys($section_checks))) as $section) {
+      $scopes[] = [
+        is_array($section_styles[$section] ?? NULL) ? $section_styles[$section] : $global_styles,
+        is_array($section_checks[$section] ?? NULL) ? $section_checks[$section] : [],
+      ];
+    }
+    // The known rules, and any other Vale rule the configuration names.
+    $names = array_merge(array_keys(static::BUILT_IN), preg_grep('/^Vale\.\w+$/', array_keys($global_checks)) ?: []);
+    foreach ($scopes as [, $checks]) {
+      $names = array_merge($names, preg_grep('/^Vale\.\w+$/', array_keys($checks)) ?: []);
+    }
+    $vocabulary = !empty($listing['Vocab']);
+    $rules = [];
+    foreach (array_unique($names) as $rule) {
+      if (!$vocabulary && in_array($rule, ['Vale.Terms', 'Vale.Avoid'], TRUE)) {
+        continue;
+      }
+      foreach ($scopes as [$styles, $checks]) {
+        if (($checks[$rule] ?? $checks['Vale'] ?? $global_checks[$rule] ?? $global_checks['Vale'] ?? in_array('Vale', $styles, TRUE)) === TRUE) {
+          $rules[] = $rule;
+          break;
+        }
+      }
+    }
+    return $rules;
+  }
+
+  /**
+   * Gives the directories Vale loads styles from.
+   *
+   * These come from Vale itself, through "vale ls-config", so they match what
+   * Vale resolves from the configuration's StylesPath.
+   *
+   * @return string[]
+   *   The directories that exist.
+   */
+  public function stylesPaths(): array {
+    return $this->listing()['paths'] ?? [];
   }
 
   /**
@@ -686,7 +797,7 @@ class ValeEnvironment {
   }
 
   /**
-   * Gives the cache ID for the styles directories.
+   * Gives the cache ID for the "vale ls-config" listing.
    *
    * @param string $config
    *   The path to the .vale.ini file.
@@ -695,7 +806,7 @@ class ValeEnvironment {
    *   The cache ID.
    */
   protected function stylesPathsCid(string $config): string {
-    return 'paths:' . hash('sha256', $config . ':' . file_get_contents($config) . ':' . $this->version());
+    return 'listing:' . hash('sha256', $config . ':' . file_get_contents($config) . ':' . $this->version());
   }
 
   /**
@@ -757,11 +868,12 @@ class ValeEnvironment {
   }
 
   /**
-   * Gives every rule the styles directories hold.
+   * Gives the rules in the styles directories, and the built-in rules.
    *
    * A rule is a YAML file at <styles>/<Style>/<Rule>.yml, named
    * "<Style>.<Rule>". The "config" directory holds vocabularies and
-   * templates, not rules, so it is skipped.
+   * templates, not rules, so it is skipped. Vale's built-in rules have no
+   * file. They are added when the configuration can run them.
    *
    * @return array<string, array{level: string, message: string, description: string, link: string}>
    *   The rules, keyed by name and sorted by name.
@@ -773,8 +885,9 @@ class ValeEnvironment {
     if ($cached = $this->cache->get($cid)) {
       return $cached->data;
     }
+    $listing = $this->listing();
     $rules = [];
-    foreach ($this->stylesPaths() as $path) {
+    foreach ($listing['paths'] ?? [] as $path) {
       foreach (glob($path . '/*/*.yml') ?: [] as $file) {
         $style = basename(dirname($file));
         if ($style === 'config') {
@@ -798,7 +911,20 @@ class ValeEnvironment {
         ];
       }
     }
+    foreach ($listing['builtin'] ?? [] as $rule) {
+      $rules[$rule] ??= static::BUILT_IN[$rule] ?? [
+        'level' => Alert::ERROR,
+        'message' => '',
+        'description' => '',
+        'link' => '',
+      ];
+    }
     ksort($rules);
+    // Without a listing, the built-in rules are unknown. The result is not
+    // cached, and the next request runs the listing again.
+    if ($listing === NULL) {
+      return $rules;
+    }
     $this->cache->set($cid, $rules, $this->time->getRequestTime() + static::ENTRY_LIFETIME);
     return $rules;
   }

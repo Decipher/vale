@@ -203,9 +203,24 @@ class ValeFieldUiHooks {
       ];
     }
 
-    $stale = $settings->unknownRules($rules);
+    // Choices for a style with no rules loaded, such as one not synced yet,
+    // are kept. Choices for rules that a loaded style no longer has are
+    // removed. A style name holds no dot, so the keys of these notes cannot
+    // replace a style's table.
+    $unknown = $settings->unknownRules($rules);
+    $kept = array_values(array_filter($unknown, static::styleNotLoaded(array_keys($rules))));
+    $stale = array_values(array_diff($unknown, $kept));
+    if ($kept) {
+      $element['note.kept'] = [
+        '#type' => 'item',
+        '#title' => $this->t('Style not loaded'),
+        '#markup' => $this->t('Vale loads no rules from the styles of these rules, so saving keeps them: @rules.', [
+          '@rules' => implode(', ', $kept),
+        ]),
+      ];
+    }
     if ($stale) {
-      $element['stale'] = [
+      $element['note.stale'] = [
         '#type' => 'item',
         '#title' => $this->t('No longer loaded'),
         '#markup' => $this->t('Vale no longer loads these rules, so saving removes them: @rules.', [
@@ -238,15 +253,13 @@ class ValeFieldUiHooks {
       $form_state->setError($element['profile'], new TranslatableMarkup('Use only letters, digits, dots, hyphens and underscores.'));
     }
 
-    // Each loaded rule has one select. With no rules loaded there are no
-    // selects, and the stored choices are kept.
-    $disabled = [];
-    $overrides = [];
-    if ($element['#vale_rules'] === []) {
-      $stored = FieldSettings::fromArray($element['#vale_stored']);
-      $disabled = $stored->disabledRules;
-      $overrides = $stored->levelOverrides;
-    }
+    // Each loaded rule has one select. A stored choice for a style with no
+    // rules loaded has no select, and is kept as it is. With no rules loaded,
+    // that applies to every stored choice.
+    $stored = FieldSettings::fromArray($element['#vale_stored']);
+    $not_loaded = static::styleNotLoaded($element['#vale_rules']);
+    $disabled = array_values(array_filter($stored->disabledRules, $not_loaded));
+    $overrides = array_filter($stored->levelOverrides, $not_loaded, ARRAY_FILTER_USE_KEY);
     foreach ($element['#vale_rules'] as $name) {
       [$style, $short] = explode('.', $name, 2);
       $level = $values['rules'][$style]['table'][$short]['level'] ?? '';
@@ -272,6 +285,20 @@ class ValeFieldUiHooks {
     );
 
     $form_state->setValueForElement($element, $settings->toArray());
+  }
+
+  /**
+   * Builds a check for rules whose style has no rules loaded.
+   *
+   * @param string[] $loaded
+   *   The rule names Vale loads, each starting with its style.
+   *
+   * @return \Closure(string): bool
+   *   Returns TRUE for a rule name whose style is not loaded.
+   */
+  protected static function styleNotLoaded(array $loaded): \Closure {
+    $styles = array_map(static fn (string $name): string => explode('.', $name, 2)[0], $loaded);
+    return static fn (string $name): bool => !in_array(explode('.', $name, 2)[0], $styles, TRUE);
   }
 
 }

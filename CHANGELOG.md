@@ -8,6 +8,14 @@ and this project adheres to
 
 ## Unreleased
 
+### Fixed
+
+- [#3645078](https://www.drupal.org/project/vale/issues/3645078): Vale's
+  built-in rules, such as `Vale.Spelling` and `Vale.Repetition`, were left out
+  of the rule list. A field couldn't turn one off or change its level, and
+  `vale:rules` didn't show them. They are now listed when `.vale.ini` turns
+  them on.
+
 ### Security
 
 - The message for a refused publish no longer quotes text from a field the user
