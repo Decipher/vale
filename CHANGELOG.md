@@ -39,9 +39,10 @@ and this project adheres to
 - Vale needs Drupal 11.4 or later, or Drupal 12. Sites on Drupal 10, or on
   Drupal 11.3 or earlier, stay on Vale 1.1.
 - [#3645015](https://www.drupal.org/project/vale/issues/3645015): A scan, the
-  content report, `vale:lint` and the workspace check send the values of up
-  to 50 entities to one Vale run, and publishing an entity sends it and its
-  components to one run, rather than one run per value. With Vale 3.18.0, a
+  content report, `vale:lint` and the workspace check gather the values of up
+  to 50 entities, and publishing an entity gathers it and its components.
+  Vale checks them in runs of up to 50 values or 1 MB of text, one language
+  to a run, rather than one run per value. With Vale 3.18.0, a
   scan of 1,000 pages, each with a paragraph, took about 3 seconds rather
   than 17 to 21. Each value is still cached
   by itself, a failed run is tried again one value at a time, and a value
