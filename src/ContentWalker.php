@@ -47,6 +47,11 @@ class ContentWalker {
   protected array $loaded = [];
 
   /**
+   * Whether findings say if the current user may view their text.
+   */
+  protected bool $checkAccess = FALSE;
+
+  /**
    * Constructs a ContentWalker.
    *
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
@@ -323,18 +328,25 @@ class ContentWalker {
     }
     $tracked = $this->workspaceTracker->getTrackedEntities($workspace_id);
     $findings = [];
-    $this->workspaceManager->executeInWorkspace($workspace_id, function () use ($tracked, &$findings): void {
-      foreach ($tracked as $entity_type_id => $revisions) {
-        $entity_type = $this->entityTypeManager->getDefinition($entity_type_id, FALSE);
-        // A tracked component is linted through its tracked host.
-        if (!$entity_type || PublishState::isComponentType($entity_type)) {
-          continue;
+    // The user who publishes a workspace need not be able to view all of it.
+    $this->checkAccess = TRUE;
+    try {
+      $this->workspaceManager->executeInWorkspace($workspace_id, function () use ($tracked, &$findings): void {
+        foreach ($tracked as $entity_type_id => $revisions) {
+          $entity_type = $this->entityTypeManager->getDefinition($entity_type_id, FALSE);
+          // A tracked component is linted through its tracked host.
+          if (!$entity_type || PublishState::isComponentType($entity_type)) {
+            continue;
+          }
+          // Inside the workspace, loading an entity gives the workspace's own
+          // revision.
+          array_push($findings, ...$this->lintIds($entity_type, array_values(array_unique($revisions)), FALSE));
         }
-        // Inside the workspace, loading an entity gives the workspace's own
-        // revision.
-        array_push($findings, ...$this->lintIds($entity_type, array_values(array_unique($revisions)), FALSE));
-      }
-    });
+      });
+    }
+    finally {
+      $this->checkAccess = FALSE;
+    }
     return $findings;
   }
 
@@ -551,14 +563,23 @@ class ContentWalker {
    * @param string|null $label
    *   The label for a component reached through its parent, or NULL to use
    *   the entity's own label.
+   * @param bool $viewable
+   *   FALSE when the current user may not view a field or an entity above
+   *   this one.
+   * @param bool|null $named
+   *   Whether the current user may view the title of the top-level entity, or
+   *   NULL when this is that entity.
    */
-  protected function walk(FieldableEntityInterface $entity, ?array $host, string $langcode, array &$findings, int $depth, ?string $label = NULL): void {
+  protected function walk(FieldableEntityInterface $entity, ?array $host, string $langcode, array &$findings, int $depth, ?string $label = NULL, bool $viewable = TRUE, ?bool $named = NULL): void {
     $label ??= (string) $entity->label();
+    $named ??= !$this->checkAccess || $this->titleViewable($entity);
+    $viewable = $viewable && (!$this->checkAccess || $entity->access('view'));
     // A field that is not translatable holds the same values in every
     // translation, so only the default translation lints it.
     $translation = $entity instanceof TranslatableInterface && !$entity->isDefaultTranslation();
     foreach ($entity->getFieldDefinitions() as $name => $definition) {
       $items = $entity->get($name);
+      $shown = !$this->checkAccess || ($viewable && $items->access('view'));
       $values = $translation && !$definition->isTranslatable() ? [] : $this->fieldLinter->lint($items);
       foreach ($values as $delta => $result) {
         $base = [
@@ -570,11 +591,11 @@ class ContentWalker {
           $delta,
         ];
         if (!$result->isChecked()) {
-          $findings[] = new Finding(...$base, alert: NULL, reason: $result->reason, host: $host, langcode: $langcode);
+          $findings[] = new Finding(...$base, alert: NULL, reason: $result->reason, host: $host, langcode: $langcode, viewable: $shown, named: $named);
           continue;
         }
         foreach ($result->alerts as $alert) {
-          $findings[] = new Finding(...$base, alert: $alert, host: $host, langcode: $langcode);
+          $findings[] = new Finding(...$base, alert: $alert, host: $host, langcode: $langcode, viewable: $shown, named: $named);
         }
       }
       if ($definition->getType() === 'entity_reference_revisions' && $depth < self::MAX_DEPTH && $items instanceof EntityReferenceFieldItemListInterface) {
@@ -590,11 +611,26 @@ class ContentWalker {
             // A paragraph in a newer draft is then a "previous revision". The
             // walk knows the revision that holds it, so it labels it from that
             // revision instead, in the same form.
-            $this->walk($component, $host ?? Finding::describe($entity), $langcode, $findings, $depth + 1, $label . ' > ' . $definition->getLabel());
+            $this->walk($component, $host ?? Finding::describe($entity), $langcode, $findings, $depth + 1, $label . ' > ' . $definition->getLabel(), $shown, $named);
           }
         }
       }
     }
+  }
+
+  /**
+   * Says whether the current user may view an entity's title.
+   *
+   * @param \Drupal\Core\Entity\FieldableEntityInterface $entity
+   *   The entity.
+   *
+   * @return bool
+   *   TRUE when both the entity and the field that holds its title may be
+   *   viewed.
+   */
+  protected function titleViewable(FieldableEntityInterface $entity): bool {
+    $field = (string) $entity->getEntityType()->getKey('label');
+    return $entity->access('view label') && ($field === '' || !$entity->hasField($field) || $entity->get($field)->access('view'));
   }
 
   /**

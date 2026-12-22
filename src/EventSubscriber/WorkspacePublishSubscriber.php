@@ -172,7 +172,12 @@ class WorkspacePublishSubscriber implements EventSubscriberInterface {
    */
   protected function describe(Finding $finding): TranslatableMarkup {
     $where = $this->t('@type "@label"', ['@type' => $finding->entityType, '@label' => $finding->label]);
-    if ($finding->host) {
+    if (!$finding->named) {
+      // The label of a component has the title in it too.
+      $root = $finding->root();
+      $where = $this->t('@type @id', ['@type' => $root['entity_type'], '@id' => $root['id']]);
+    }
+    elseif ($finding->host) {
       $where = $this->t('@type "@label", @part', [
         '@type' => $finding->host['entity_type'],
         '@label' => $finding->host['label'],
@@ -187,6 +192,15 @@ class WorkspacePublishSubscriber implements EventSubscriberInterface {
       ]);
     }
     $alert = $finding->alert;
+    if (!$finding->viewable) {
+      // The alert's own message can quote the text, so it is left out too.
+      return $this->t('@where, @field: @rule (line @line). You do not have access to view this text.', [
+        '@where' => $where,
+        '@field' => $this->fieldLabel($finding),
+        '@rule' => $alert->rule,
+        '@line' => $alert->line,
+      ]);
+    }
     return $this->t('@where, @field: @rule: @message (line @line: "@match")', [
       '@where' => $where,
       '@field' => $this->fieldLabel($finding),

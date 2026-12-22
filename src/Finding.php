@@ -37,6 +37,12 @@ final readonly class Finding {
    *   to. NULL for a top-level entity.
    * @param string $langcode
    *   The language of the translation that holds the value.
+   * @param bool $viewable
+   *   FALSE when the current user may not view the text. Only
+   *   ContentWalker::workspace() checks that. It is not stored.
+   * @param bool $named
+   *   FALSE when the current user may not view the title of the top-level
+   *   entity. Only ContentWalker::workspace() checks that. It is not stored.
    */
   public function __construct(
     public string $entityType,
@@ -49,6 +55,8 @@ final readonly class Finding {
     public string $reason = '',
     public ?array $host = NULL,
     public string $langcode = '',
+    public bool $viewable = TRUE,
+    public bool $named = TRUE,
   ) {}
 
   /**

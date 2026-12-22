@@ -234,6 +234,14 @@ class JsonApiValidationTest extends BrowserTestBase {
     $this->assertSame([
       "Entity is not valid: Text: Demo.Very: Avoid 'Very'. (line 1: \"Very\")\nParagraph \"Docs text\", Text: Demo.Very: Avoid 'very'. (line 1: \"very\")",
     ], array_column($document['errors'], 'detail'));
+
+    // The detail does not quote a field the user may not view.
+    \Drupal::state()->set('vale_test_hidden_field', 'paragraph.field_text');
+    [$status, $document] = $this->patch($page, ['status' => TRUE]);
+    $this->assertSame(422, $status);
+    $this->assertSame([
+      "Entity is not valid: Text: Demo.Very: Avoid 'Very'. (line 1: \"Very\")\nParagraph \"Docs text\", Text: Demo.Very (line 1). You do not have access to view this text.",
+    ], array_column($document['errors'], 'detail'));
   }
 
   /**

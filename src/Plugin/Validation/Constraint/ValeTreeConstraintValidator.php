@@ -90,13 +90,20 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
         }
         foreach ($result->isChecked() ? $result->alerts : [] as $alert) {
           if ($alert->level === Alert::ERROR) {
-            $errors->add($constraint->fieldMessage, [
+            $arguments = [
               '@field' => (string) $definition->getLabel(),
               '@rule' => $alert->rule,
-              '@message' => $alert->message,
               '@line' => $alert->line,
-              '@match' => $alert->match,
-            ]);
+            ];
+            if ($this->alertCollector->viewable($value, $name)) {
+              $errors->add($constraint->fieldMessage, $arguments + [
+                '@message' => $alert->message,
+                '@match' => $alert->match,
+              ]);
+            }
+            else {
+              $errors->add($constraint->hiddenFieldMessage, $arguments);
+            }
           }
         }
       }
@@ -195,15 +202,22 @@ final class ValeTreeConstraintValidator extends ConstraintValidator implements C
           // Validating the component by itself, as the Paragraphs widget
           // does, listed this error as a warning. Here it refuses the save.
           $this->alertCollector->remove($component, $name, $delta, $alert);
-          $errors->add($constraint->message, [
+          $arguments = [
             '@type' => (string) $component->getEntityType()->getLabel(),
             '@bundle' => $this->alertCollector->label($component),
             '@field' => (string) $definition->getLabel(),
             '@rule' => $alert->rule,
-            '@message' => $alert->message,
             '@line' => $alert->line,
-            '@match' => $alert->match,
-          ]);
+          ];
+          if ($this->alertCollector->viewable($component, $name, $parents)) {
+            $errors->add($constraint->message, $arguments + [
+              '@message' => $alert->message,
+              '@match' => $alert->match,
+            ]);
+          }
+          else {
+            $errors->add($constraint->hiddenMessage, $arguments);
+          }
         }
       }
     }

@@ -37,6 +37,22 @@ class ValeTreeConstraint extends SymfonyConstraint {
   public $fieldMessage = '@field: @rule: @message (line @line: "@match")';
 
   /**
+   * The message for one finding in a component the user may not view.
+   *
+   * An alert's own message can quote the text, so it is left out too.
+   *
+   * @var string
+   */
+  public $hiddenMessage = '@type "@bundle", @field: @rule (line @line). You do not have access to view this text.';
+
+  /**
+   * The message for one finding in the entity's own field, when it is hidden.
+   *
+   * @var string
+   */
+  public $hiddenFieldMessage = '@field: @rule (line @line). You do not have access to view this text.';
+
+  /**
    * The message for text in a component that Vale could not check.
    *
    * @var string

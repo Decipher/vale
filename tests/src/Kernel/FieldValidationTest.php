@@ -381,6 +381,37 @@ class FieldValidationTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a refused publish does not quote text the user may not view.
+   *
+   * The publish is still refused, and the message says where the error is.
+   */
+  public function testRefusedPublishHiddenField(): void {
+    $this->config('vale.settings')->set('publish_only', TRUE)->save();
+    $page = fn (): NodeInterface => $this->page([
+      'status' => TRUE,
+      'field_text' => 'Very fine.',
+      'field_content' => [Paragraph::create(['type' => 'docs_text', 'field_text' => 'This is very good.'])],
+    ]);
+    $text = 'Text: Demo.Very: Avoid &#039;Very&#039;. (line 1: "Very")';
+    $paragraph = 'Paragraph "Docs text", Text: Demo.Very: Avoid &#039;very&#039;. (line 1: "very")';
+    $hidden_text = 'Text: Demo.Very (line 1). You do not have access to view this text.';
+    $hidden_paragraph = 'Paragraph "Docs text", Text: Demo.Very (line 1). You do not have access to view this text.';
+    $this->assertSame(['' => ["$text<br>\n$paragraph"]], $this->violations($page()));
+
+    // The last one is the page's field that holds the paragraph.
+    foreach ([
+      'node.field_text' => "$hidden_text<br>\n$paragraph",
+      'paragraph.field_text' => "$text<br>\n$hidden_paragraph",
+      'node.field_content' => "$text<br>\n$hidden_paragraph",
+    ] as $field => $message) {
+      $this->container->get('state')->set('vale_test_hidden_field', $field);
+      $this->container->get('entity_type.manager')->getAccessControlHandler('node')->resetCache();
+      $this->container->get('entity_type.manager')->getAccessControlHandler('paragraph')->resetCache();
+      $this->assertSame(['' => [$message]], $this->violations($page()), $field);
+    }
+  }
+
+  /**
    * Tests a hidden host field above a nested paragraph saved by itself.
    *
    * Saving the section checks its child from the section down. The page's

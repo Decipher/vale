@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Security
+
+- The message for a refused publish no longer quotes text from a field the user
+  cannot view, or from a paragraph in such a field. The publish is still
+  refused, and the message gives the field, the rule and the line. This covers
+  forms, JSON:API responses and workspace publishing, which also leaves out the
+  text of content the user cannot view at all, and gives an id in place of a
+  title the user cannot view.
+
 ## 1.0.3 (2026-12-13)
 
 ### Security
