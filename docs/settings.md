@@ -24,8 +24,8 @@ over the form, and the form says which ones are. The form shows
 ## Fields
 
 The **Fields** tab, at `/admin/config/content/vale/fields`, turns the check
-on or off for many fields at once. It lists every text and plain text field
-on the site, with one group per entity type. Each group starts closed when
+on or off for many fields at once. It lists every configurable text and
+plain text field on the site, with one group per entity type. Each group starts closed when
 there is more than one, and its title counts the fields that are checked.
 Rows are sorted by bundle.
 

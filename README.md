@@ -175,8 +175,8 @@ In **Manage fields**, edit a field and open **Prose checks**, then select
 Base fields such as the title cannot, and a body's summary is not checked.
 
 To turn many fields on or off at once, use the **Fields** tab of
-**Configuration > Content authoring > Vale**. It lists every text and plain
-text field, grouped by entity type and bundle. See
+**Configuration > Content authoring > Vale**. It lists every configurable
+text and plain text field, grouped by entity type and bundle. See
 [site settings](docs/settings.md#fields).
 
 Each field can also:
