@@ -334,8 +334,26 @@ class SuggestControllerTest extends KernelTestBase implements LoggerInterface {
     $this->assertSame('Too many rewrites. Try again shortly.', json_decode((string) $response->getContent(), TRUE)['message'] ?? NULL);
 
     // Another user has a count of their own.
-    $this->setUpCurrentUser([], self::PERMISSIONS);
+    $user = $this->setUpCurrentUser([], self::PERMISSIONS);
     $this->assertSame(200, $this->suggest($this->body('Fine.'))[0]);
+
+    // A request for the same user is counting, so this one waits for it.
+    // Kernel tests use a lock backend that always grants the lock, so use
+    // real locks.
+    $this->config('vale_ai.settings')->set('suggest_limit', 5)->save();
+    $this->container->set('lock', new DatabaseLockBackend($this->container->get('database')));
+    $other = new DatabaseLockBackend($this->container->get('database'));
+    $this->assertTrue($other->acquire('vale_ai.suggest:user:' . $user->id()));
+    $response = SuggestController::create($this->container)->suggest($request);
+    $this->assertSame([429, '1'], [$response->getStatusCode(), $response->headers->get('Retry-After')]);
+    // It is not counted, and the next request is.
+    $other->release('vale_ai.suggest:user:' . $user->id());
+    $this->assertSame(200, $this->suggest($this->body('Fine.'))[0]);
+    $flood = $this->container->get('flood');
+    $this->assertFalse($flood->isAllowed('vale_ai.suggest', 2, 30, 'user:' . $user->id()));
+    $this->assertTrue($flood->isAllowed('vale_ai.suggest', 3, 30, 'user:' . $user->id()));
+    // The request let go of its lock.
+    $this->assertTrue($other->acquire('vale_ai.suggest:user:' . $user->id()));
   }
 
   /**

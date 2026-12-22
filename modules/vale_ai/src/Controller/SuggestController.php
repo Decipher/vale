@@ -7,6 +7,7 @@ namespace Drupal\vale_ai\Controller;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Flood\FloodInterface;
+use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\vale\Alert;
@@ -55,6 +56,8 @@ final readonly class SuggestController implements ContainerInjectionInterface {
    *   The rewriter.
    * @param \Drupal\Core\Flood\FloodInterface $flood
    *   The flood service.
+   * @param \Drupal\Core\Lock\LockBackendInterface $lock
+   *   The lock backend.
    * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
    *   The config factory.
    * @param \Drupal\Core\Session\AccountInterface $account
@@ -69,6 +72,7 @@ final readonly class SuggestController implements ContainerInjectionInterface {
     private ValeEnvironment $valeEnvironment,
     private Rewriter $rewriter,
     private FloodInterface $flood,
+    private LockBackendInterface $lock,
     private ConfigFactoryInterface $configFactory,
     private AccountInterface $account,
     private LoggerInterface $logger,
@@ -85,6 +89,7 @@ final readonly class SuggestController implements ContainerInjectionInterface {
       $container->get('vale.environment'),
       $container->get('vale_ai.rewriter'),
       $container->get('flood'),
+      $container->get('lock'),
       $container->get('config.factory'),
       $container->get('current_user'),
       $container->get('logger.channel.vale'),
@@ -109,10 +114,25 @@ final readonly class SuggestController implements ContainerInjectionInterface {
     // Each rewrite can cost the site money, so a user gets only so many.
     // Anonymous users share one account, so they are counted by IP address.
     $identifier = $this->account->isAnonymous() ? NULL : 'user:' . $this->account->id();
-    if (!$this->flood->isAllowed(self::EVENT, $limit, $window, $identifier)) {
-      return new JsonResponse(['message' => (string) new TranslatableMarkup('Too many rewrites. Try again shortly.')], 429, ['Retry-After' => (string) $window]);
+    // Two requests at once could both pass the check before either is
+    // counted. So one request at a time checks and counts, under a lock.
+    // The lock is let go before Vale or the model runs.
+    $lock = self::EVENT . ':' . ($identifier ?? $request->getClientIp());
+    if (!$this->lock->acquire($lock)) {
+      $this->lock->wait($lock, 1);
+      if (!$this->lock->acquire($lock)) {
+        return new JsonResponse(['message' => (string) new TranslatableMarkup('Too many rewrites. Try again shortly.')], 429, ['Retry-After' => '1']);
+      }
     }
-    $this->flood->register(self::EVENT, $window, $identifier);
+    try {
+      if (!$this->flood->isAllowed(self::EVENT, $limit, $window, $identifier)) {
+        return new JsonResponse(['message' => (string) new TranslatableMarkup('Too many rewrites. Try again shortly.')], 429, ['Retry-After' => (string) $window]);
+      }
+      $this->flood->register(self::EVENT, $window, $identifier);
+    }
+    finally {
+      $this->lock->release($lock);
+    }
 
     $check = $this->checkRequestReader->read($request, $this->account, self::MAX_LENGTH);
     if ($check instanceof JsonResponse) {
