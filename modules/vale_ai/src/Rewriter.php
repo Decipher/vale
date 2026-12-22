@@ -59,8 +59,18 @@ class Rewriter {
    *   The hosts, in lower case, each once.
    */
   public static function hostsIn(string $text): array {
-    preg_match_all('~(?:\bhttps?:)?//([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)~i', $text, $matches);
-    return array_values(array_unique(array_map(strtolower(...), $matches[1])));
+    // An address starts after a quote, a bracket, white space or at the
+    // start of the text. A "//" further on, as in "/a//b", is in a path on
+    // this site, and what follows it is not a host.
+    preg_match_all('~(?:^|[\s"\'(<>])((?:https?:)?//[^\s"\'()<>]+)~i', $text, $matches);
+    $hosts = [];
+    foreach ($matches[1] as $address) {
+      $host = parse_url($address, PHP_URL_HOST);
+      if (is_string($host) && preg_match('/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i', $host)) {
+        $hosts[] = strtolower($host);
+      }
+    }
+    return array_values(array_unique($hosts));
   }
 
   /**

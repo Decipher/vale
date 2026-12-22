@@ -146,6 +146,12 @@ class RewriterTest extends KernelTestBase {
       ['example.com', 'cdn.example.org', 'localhost'],
       Rewriter::hostsIn('<a href="https://Example.com/a?b=1">a</a> http://example.com:8080/ <img src="//cdn.example.org/x.png"> https://localhost/ https://*.evil.test'),
     );
+    // A "//" inside a path on this site, or inside another address, is not
+    // the start of an address.
+    $this->assertSame([], Rewriter::hostsIn('<a href="/guides//example.net/">a</a> [b](/a//example.org) /c//example.com'));
+    $this->assertSame(['example.com'], Rewriter::hostsIn('<a href="https://example.com/r?to=https://evil.test/">a</a>'));
+    // The host is the one after any user name.
+    $this->assertSame(['example.com'], Rewriter::hostsIn('[a](https://user@example.com/) (//example.com)'));
   }
 
   /**
