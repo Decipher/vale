@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Drupal\Tests\vale\Kernel;
 
 use Drupal\Core\Extension\Requirement\RequirementSeverity;
+use Drupal\Core\File\Exception\FileException;
+use Drupal\Core\File\FileSystem as DrupalFileSystem;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vale\Traits\ValeTestTrait;
@@ -316,6 +318,74 @@ class ValeRunnerTest extends KernelTestBase {
     $this->assertSame(['Demo.Very'], array_map(static fn (Alert $alert): string => $alert->rule, $results['good']->alerts));
     $this->assertSame(['Demo.Really'], array_map(static fn (Alert $alert): string => $alert->rule, $results['other']->alerts));
     $this->assertSame(['node.page.field_text.txt', 'node.page.field_callout.txt'], $this->valeRuns());
+  }
+
+  /**
+   * Tests that the results survive files that cannot be removed.
+   */
+  public function testLintManyCleanupFailure(): void {
+    // This file system cannot remove anything until the test is done.
+    $file_system = new class($this->container->get('stream_wrapper_manager'), $this->container->get('settings')) extends DrupalFileSystem {
+
+      /**
+       * The paths it was asked to remove.
+       *
+       * @var string[]
+       */
+      public array $kept = [];
+
+      /**
+       * Whether it removes paths again.
+       */
+      public bool $removes = FALSE;
+
+      /**
+       * {@inheritdoc}
+       */
+      public function deleteRecursive($path, ?callable $callback = NULL) {
+        if ($this->removes) {
+          return parent::deleteRecursive($path, $callback);
+        }
+        $this->kept[] = $path;
+        throw new FileException("Failed to unlink file '$path'.");
+      }
+
+      /**
+       * Removes the paths it kept.
+       */
+      public function clean(): void {
+        $this->removes = TRUE;
+        foreach ($this->kept as $path) {
+          $this->deleteRecursive($path);
+        }
+      }
+
+    };
+    $this->container->set('file_system', $file_system);
+    $results = $this->freshRunner()->lintMany([
+      'good' => ['text' => 'Very good.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'other' => ['text' => 'Really.', 'extension' => 'txt', 'name' => 'node.page.field_callout'],
+    ]);
+    $this->assertSame(['Demo.Very'], array_map(static fn (Alert $alert): string => $alert->rule, $results['good']->alerts));
+    $this->assertSame(['Demo.Really'], array_map(static fn (Alert $alert): string => $alert->rule, $results['other']->alerts));
+    $this->assertSame(['node.page.field_text.txt node.page.field_callout.txt'], $this->valeRuns());
+
+    // A run that fails is still tried again one value at a time.
+    $this->setUpVale();
+    $this->container->get('cache.vale')->deleteAll();
+    $results = $this->freshRunner()->lintMany([
+      'good' => ['text' => 'Very good.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'bad' => ['text' => 'FAKE_CRASH here.', 'extension' => 'txt', 'name' => 'node.page.field_callout'],
+    ]);
+    $this->assertSame(['Demo.Very'], array_map(static fn (Alert $alert): string => $alert->rule, $results['good']->alerts));
+    $this->assertFalse($results['bad']->isChecked());
+    $this->assertSame([
+      'node.page.field_text.txt node.page.field_callout.txt',
+      'node.page.field_text.txt',
+      'node.page.field_callout.txt',
+    ], $this->valeRuns());
+    $this->assertCount(2, $file_system->kept);
+    $file_system->clean();
   }
 
   /**

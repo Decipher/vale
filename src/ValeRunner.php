@@ -7,6 +7,7 @@ namespace Drupal\vale;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\File\Exception\FileException;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Process\Exception\ExceptionInterface as ProcessException;
@@ -314,7 +315,14 @@ class ValeRunner implements ValeRunnerInterface {
       return $results + $this->runFiles($batch, $group, $store);
     }
     finally {
-      $this->environment->removeBatchDirectory($directory);
+      // Files left behind must not cost the results, or stop a failed run
+      // from being tried again one value at a time.
+      try {
+        $this->environment->removeBatchDirectory($directory);
+      }
+      catch (FileException $e) {
+        $this->logger->warning('Vale could not remove its temporary files: @message', ['@message' => $e->getMessage()]);
+      }
     }
   }
 
