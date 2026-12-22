@@ -176,9 +176,14 @@ class SuggestControllerTest extends KernelTestBase implements LoggerInterface {
     [, $response] = $this->suggest($this->body('It is <a href="https://example.com/a">very</a> good.'), ['It is <a href="https://other.test/">good</a>.']);
     $this->assertStringNotContainsString('other.test', $response['suggestion']);
     $this->assertStringContainsString('good', $response['suggestion']);
-    // So it is with no link in the sentence.
+    // So it is with no link in the sentence, even when the AI module would
+    // show the address of such a link as its text.
     [, $response] = $this->suggest($this->body('It is very good.'), [$kept]);
     $this->assertStringNotContainsString('example.com', $response['suggestion']);
+    $this->config('ai.settings')->set('allowed_hosts_rewrite_links', TRUE)->save();
+    [, $response] = $this->suggest($this->body('It is very good.'), [$kept]);
+    $this->assertStringNotContainsString('example.com', $response['suggestion']);
+    $this->config('ai.settings')->set('allowed_hosts_rewrite_links', FALSE)->save();
 
     // The best of two rewrites is given, with the alerts left in it. They
     // have the shape the check endpoint gives, without the sentence.

@@ -105,14 +105,16 @@ class Rewriter {
    * @param \Drupal\vale\Alert[] $alerts
    *   The alerts Vale found in it.
    * @param string $markup
-   *   The markup of the text: "md", "html" or "txt".
+   *   The markup of the text: "md", "html", "htm" or "txt".
    * @param string[] $tags
    *   The tags the AI module files the request under.
-   * @param string[] $hosts
+   * @param string[]|null $hosts
    *   Hosts whose links and images the rewrite may keep, as well as the
    *   hosts in the AI module's settings. The AI module takes the address
-   *   out of a link to any other host in what a model answers. A caller
-   *   gives the hosts the author wrote, so their links are not lost.
+   *   out of a link to any other host in what a model answers, even when
+   *   its settings say to show the address in place of the link text. A
+   *   caller gives the hosts the author wrote, so their links are not
+   *   lost. NULL leaves the AI module's settings as they are.
    * @param string $guidance
    *   The instructions the text was written to, when the caller has them.
    *   The model is told to keep to their style, tone and wording.
@@ -123,7 +125,7 @@ class Rewriter {
    * @throws \Drupal\vale_ai\RewriteException
    *   When no model gave a rewrite.
    */
-  public function rewrite(string $text, array $alerts, string $markup, array $tags = ['vale_rewrite'], array $hosts = [], string $guidance = ''): string {
+  public function rewrite(string $text, array $alerts, string $markup, array $tags = ['vale_rewrite'], ?array $hosts = NULL, string $guidance = ''): string {
     $default = $this->model();
     if ($default === NULL) {
       throw new RewriteException(RewriteException::NO_MODEL);
@@ -142,12 +144,14 @@ class Rewriter {
     // Vale checks each rewrite here, so the Vale guardrail lets the answer
     // through when the AI module runs it on this request.
     $this->guardedRequest->rewrite($input);
-    if ($hosts) {
+    if ($hosts !== NULL) {
       // The list takes the place of the one in the settings for this
-      // request, so it holds both.
+      // request, so it holds both. A link to another host loses its
+      // address. Shown as the link's text, the address would still be a
+      // link the author did not write.
       $allowed = $this->configFactory->get('ai.settings')->get('allowed_hosts');
       $allowed = array_filter(is_array($allowed) ? $allowed : [], is_string(...));
-      $input->setHostnameFilter(new HostnameFilterDto(array_values(array_unique([...$allowed, ...$hosts]))));
+      $input->setHostnameFilter(new HostnameFilterDto(array_values(array_unique([...$allowed, ...$hosts])), rewriteLinks: FALSE));
     }
     $depth = $this->guardedRequest->depth();
     try {
@@ -224,12 +228,12 @@ class Rewriter {
    * @param \Drupal\vale\Alert[] $alerts
    *   The alerts Vale found in it.
    * @param string $markup
-   *   The markup of the text: "md", "html" or "txt".
+   *   The markup of the text: "md", "html", "htm" or "txt".
    * @param callable(string): (\Drupal\vale\Alert[]|null) $check
    *   Gives the alerts in a rewrite, or NULL when it could not be checked.
    * @param string[] $tags
    *   The tags the AI module files each request under.
-   * @param string[] $hosts
+   * @param string[]|null $hosts
    *   Hosts whose links and images a rewrite may keep, as rewrite() takes
    *   them.
    * @param string $guidance
@@ -239,7 +243,7 @@ class Rewriter {
    *   The version with the fewest alerts, and why the rewriting ended early
    *   when it did.
    */
-  public function improve(string $text, array $alerts, string $markup, callable $check, array $tags = ['vale_rewrite'], array $hosts = [], string $guidance = ''): RewriteResult {
+  public function improve(string $text, array $alerts, string $markup, callable $check, array $tags = ['vale_rewrite'], ?array $hosts = NULL, string $guidance = ''): RewriteResult {
     // The best text so far is the one with the fewest alerts.
     $best = ['text' => $text, 'alerts' => $alerts];
     $current = $best;

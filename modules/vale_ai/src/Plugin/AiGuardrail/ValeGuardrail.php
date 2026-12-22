@@ -251,7 +251,8 @@ final class ValeGuardrail extends AiGuardrailPluginBase implements ConfigurableI
         return $this->alerts($rewritten, $why);
       },
       ['vale_guardrail'],
-      [],
+      // The AI module's own settings decide which links a rewrite keeps.
+      NULL,
       $asked instanceof ChatInput ? trim($asked->getSystemPrompt()) : '',
     );
     if ($result->failure instanceof RewriteException) {

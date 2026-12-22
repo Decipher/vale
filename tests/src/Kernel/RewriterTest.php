@@ -177,6 +177,19 @@ class RewriterTest extends KernelTestBase {
     $this->config('ai.settings')->set('allowed_hosts', ['other.test'])->save();
     $rewrite = $this->rewriter()->rewrite('Very.', $alerts, 'html', hosts: ['example.com']);
     $this->assertSame($answer, $rewrite);
+
+    // The AI module can show the address of a link to another host as its
+    // text, and keep the link. Given hosts, even none, it takes the address
+    // out.
+    $this->config('ai.settings')->set('allowed_hosts', [])->set('allowed_hosts_rewrite_links', TRUE)->save();
+    $this->script([$answer, $answer]);
+    $rewrite = $this->rewriter()->rewrite('Very.', $alerts, 'html', hosts: []);
+    $this->assertStringNotContainsString('example.com', $rewrite);
+    $this->assertStringNotContainsString('other.test', $rewrite);
+    $this->assertStringContainsString('here', $rewrite);
+    // With no hosts given, the AI module's settings decide.
+    $rewrite = $this->rewriter()->rewrite('Very.', $alerts, 'html');
+    $this->assertStringContainsString('href="https://other.test/"', $rewrite);
   }
 
   /**
