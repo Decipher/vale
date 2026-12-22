@@ -692,7 +692,9 @@ class ValeEnvironment {
     if (!isset($this->sections[$key])) {
       $sections = [];
       foreach ($files as $file) {
-        preg_match_all('/^\s*\[([^\]]*)\]/m', (string) file_get_contents($file), $matches);
+        // A byte order mark would hide a section on the first line.
+        $ini = (string) preg_replace('/^\xEF\xBB\xBF/', '', (string) file_get_contents($file));
+        preg_match_all('/^\s*\[([^\]]*)\]/m', $ini, $matches);
         $sections = array_merge($sections, $matches[1]);
       }
       // These sections are not matched against a path.

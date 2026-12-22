@@ -327,9 +327,10 @@ class ValeRunnerTest extends KernelTestBase {
    */
   public function testLintManyExactSection(): void {
     file_put_contents($this->valeDirectory . '/.vale.ini', "\n[node.page.field_exact.txt]\nLang = fr\n", FILE_APPEND);
-    // A package's settings are matched the same way.
+    // A package's settings are matched the same way, even when the file
+    // starts with a byte order mark.
     mkdir($this->valeDirectory . '/styles/.vale-config');
-    file_put_contents($this->valeDirectory . '/styles/.vale-config/0-Package.ini', "[node.page.field_package.txt]\nDemo.Very = NO\n");
+    file_put_contents($this->valeDirectory . '/styles/.vale-config/0-Package.ini', "\xEF\xBB\xBF[node.page.field_package.txt]\nDemo.Very = NO\n");
     $results = $this->runner()->lintMany([
       'exact' => ['text' => 'Très beau.', 'extension' => 'txt', 'name' => 'node.page.field_exact'],
       'text' => ['text' => 'Très very.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
