@@ -546,6 +546,15 @@ class ValeCommandsTest extends KernelTestBase {
     $this->assertSame(0, $tester->getStatusCode());
     $this->assertStringContainsString('Add a .vale.ini at ' . $site . '/.vale.ini', $tester->getDisplay());
     $this->assertStringNotContainsString('vale_binary', $tester->getDisplay());
+
+    // A setting that is set stops the search, so it has to go first.
+    foreach ([FALSE, $site . '/missing.ini'] as $config) {
+      $this->setSetting('vale_config', $config);
+      $tester = $this->runInstall($options, new Response(200, [], $archive));
+      $this->assertSame(0, $tester->getStatusCode());
+      $this->assertStringContainsString("\$settings['vale_config'] in settings.php does not name a file Vale can read.", $tester->getDisplay());
+      $this->assertStringContainsString('remove it and add a .vale.ini at ' . $site . '/.vale.ini', $tester->getDisplay());
+    }
   }
 
   /**

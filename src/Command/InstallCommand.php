@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\vale\Command;
 
+use Drupal\Core\Site\Settings;
 use Drupal\vale\ValeEnvironment;
 use Drupal\vale\ValeInstaller;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -86,7 +87,11 @@ final class InstallCommand extends Command {
       $io->writeln(OutputFormatter::escape(sprintf("  \$settings['vale_binary'] = %s;", $this->setting($binary, dirname(DRUPAL_ROOT)))));
     }
     if ($this->valeEnvironment->configPath() === NULL) {
-      $io->writeln(OutputFormatter::escape(sprintf("Add a .vale.ini at %s, or set \$settings['vale_config'] in settings.php.", $this->valeEnvironment->besideWebRoot(ValeEnvironment::CONFIG_PATH))));
+      // A setting that is set stops the search beside the web root.
+      $hint = Settings::get('vale_config') === NULL
+        ? "Add a .vale.ini at %s, or set \$settings['vale_config'] in settings.php."
+        : "\$settings['vale_config'] in settings.php does not name a file Vale can read. Correct it, or remove it and add a .vale.ini at %s.";
+      $io->writeln(OutputFormatter::escape(sprintf($hint, $this->valeEnvironment->besideWebRoot(ValeEnvironment::CONFIG_PATH))));
     }
     if ($input->getOption('no-wasm')) {
       return self::SUCCESS;
