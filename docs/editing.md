@@ -72,7 +72,8 @@ good, [here](https://example.com)." may come back as "This is **good**,
   `suggest_window` in `vale_ai.settings` to change that. A sentence of more
   than 5,000 characters is refused.
 - A list under an editor that cannot mark findings has no button, as the
-  list cannot change that editor's text.
+  list cannot change that editor's text. Nor does a sentence with a tag in a
+  text area of HTML source, as a rewrite could break the markup.
 - A Vale guardrail under **Global AI guardrails** also runs on these
   requests. See [A guardrail for AI responses](guardrail.md).
 

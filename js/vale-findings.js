@@ -9,7 +9,8 @@
  * plugin, which marks the findings in the text, and has no list. A value in
  * any other editor gets the list, as that editor cannot mark them. Another
  * module can add actions to a finding through Drupal.vale.actions. They show
- * only where the finding's text can be changed in the field.
+ * only where the finding's text can be changed in the field, and not for a
+ * sentence with a tag in HTML source.
  *
  * The markup is core's: a details element with the classes the admin theme
  * styles, and a table in it. So it looks as the rest of the form does.
@@ -17,7 +18,7 @@
  * The findings are advice. The save still checks every value on the server.
  */
 
-((Drupal, drupalSettings, once, ValeText) => {
+((Drupal, drupalSettings, once, ValeText, ValeCommon) => {
   // How long typing must pause before the value is linted, in milliseconds.
   const DELAY = 800;
 
@@ -180,6 +181,10 @@
       // What a screen reader was last told, and what it is told next.
       this.spoken = null;
       this.speaking = null;
+      // The actions of each row, by finding and sentence. A row made again
+      // for the same sentence keeps its actions, and a request they sent.
+      this.actions = new Map();
+      this.shown = new Map();
 
       this.box = make('div', 'vale-findings js-vale-findings');
       this.box.hidden = true;
@@ -432,13 +437,13 @@
     /**
      * Gives what an action needs to work on a finding.
      *
-     * @param {object} finding
-     *   The finding.
+     * @param {{finding: object}} ref
+     *   Holds the finding. A row made again puts its new finding here.
      *
      * @return {object}
      *   The context, as Drupal.vale.actions describes it.
      */
-    context(finding) {
+    context(ref) {
       const { element } = this;
       // Where the sentence an action was last given is, and what it was. A
       // rewrite of it must not go over text the author has changed since.
@@ -453,11 +458,17 @@
           langcode: this.value.langcode || null,
         },
         sentence: () => {
-          const [from, to] = ValeText.sentenceOf(
+          const span = ValeText.rewritableSentenceOf(
             element.value,
-            finding.start,
-            finding.end,
+            ref.finding.start,
+            ref.finding.end,
+            this.holdsHtml(),
           );
+          if (!span) {
+            given = null;
+            return '';
+          }
+          const [from, to] = span;
           given = { from, to, text: element.value.slice(from, to) };
           return given.text;
         },
@@ -478,6 +489,77 @@
         // A row stays until the text changes.
         keep: () => {},
       };
+    }
+
+    /**
+     * Tells whether the field holds HTML source.
+     *
+     * @return {boolean}
+     *   TRUE when Vale reads the value as HTML.
+     */
+    holdsHtml() {
+      const settings = drupalSettings.vale || {};
+      const key = `${this.value.entityType}.${this.value.bundle}.${this.value.field}`;
+      const field = settings.fields && settings.fields[key];
+      return (
+        Boolean(field) &&
+        ValeCommon.isHtml(
+          ValeCommon.extension(field, ValeText.formatOf(this.element), settings),
+        )
+      );
+    }
+
+    /**
+     * Gives the actions of a finding.
+     *
+     * A row made again for the same sentence gets the actions it had, so a
+     * request they sent still shows its answer.
+     *
+     * @param {object} finding
+     *   The finding.
+     *
+     * @return {Array<HTMLElement>}
+     *   The actions.
+     */
+    actionsOf(finding) {
+      // An action changes the text, so it is offered only where the text
+      // can be selected.
+      if (editorOf(this.element)) {
+        return [];
+      }
+      const span = ValeText.rewritableSentenceOf(
+        this.text,
+        finding.start,
+        finding.end,
+        this.holdsHtml(),
+      );
+      if (!span) {
+        return [];
+      }
+      const [from, to] = span;
+      const sentence = this.text.slice(from, to);
+      const key = [
+        finding.alert.rule,
+        finding.alert.message,
+        finding.start - from,
+        finding.end - from,
+        sentence,
+      ].join('\n');
+      let kept = this.shown.has(key) ? null : this.actions.get(key);
+      if (kept) {
+        kept.ref.finding = finding;
+      } else {
+        const ref = { finding };
+        kept = {
+          ref,
+          elements: Drupal.vale.actionElements(
+            finding.alert,
+            this.context(ref),
+          ),
+        };
+      }
+      this.shown.set(key, kept);
+      return kept.elements;
     }
 
     /**
@@ -538,11 +620,7 @@
         ].join(':');
         textCell.append(button);
       }
-      // An action changes the text, so it is offered only where the text
-      // can be selected.
-      const actions = editorOf(this.element)
-        ? []
-        : Drupal.vale.actionElements(alert, this.context(finding));
+      const actions = this.actionsOf(finding);
 
       const about = make('div', 'vale-findings__about');
       about.append(make('code', 'vale-findings__rule', alert.rule));
@@ -602,6 +680,7 @@
       if (total === 0) {
         this.summary.replaceChildren();
         this.items.replaceChildren();
+        this.actions = new Map();
         return;
       }
 
@@ -632,13 +711,25 @@
       const scrolled = this.region.scrollTop;
       // A finding the author has tabbed to keeps the focus when it is still
       // listed, so Enter still selects its text.
-      const focused = this.items.contains(document.activeElement)
-        ? document.activeElement.dataset.valeFinding
+      const active = document.activeElement;
+      const focused = this.items.contains(active)
+        ? active.dataset.valeFinding
         : null;
+      // The actions each row is given, which are kept for the next time.
+      this.shown = new Map();
       this.items.replaceChildren(
         ...ValeText.byLevel(this.findings).map((finding) => this.row(finding)),
       );
+      this.actions = this.shown;
       this.region.scrollTop = scrolled;
+      // A kept action loses the focus when its row is made again.
+      if (
+        !focused &&
+        active !== document.activeElement &&
+        this.items.contains(active)
+      ) {
+        active.focus();
+      }
       if (focused) {
         const again = Array.from(
           this.items.querySelectorAll('[data-vale-finding]'),
@@ -734,4 +825,4 @@
       });
     },
   };
-})(Drupal, drupalSettings, once, window.ValeText);
+})(Drupal, drupalSettings, once, window.ValeText, window.ValeCommon);

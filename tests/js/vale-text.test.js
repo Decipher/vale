@@ -193,6 +193,26 @@ test('sentenceOf() never leaves the line of the span', () => {
   assert.deepEqual(ValeText.sentenceOf('', 0, 0), [0, 0]);
 });
 
+test('rewritableSentenceOf() gives no sentence with a tag in HTML', () => {
+  const at = (text) => [text.indexOf('very'), text.indexOf('very') + 4];
+  // The sentence would start in an attribute, or end after a closing tag.
+  [
+    '<p title="Info. More">This is very good.</p>',
+    '<p>Fine. This is very good.</p>',
+  ].forEach((text) => {
+    assert.equal(ValeText.rewritableSentenceOf(text, ...at(text), true), null);
+    // Plain text is never markup.
+    assert.deepEqual(
+      ValeText.rewritableSentenceOf(text, ...at(text), false),
+      ValeText.sentenceOf(text, ...at(text)),
+    );
+  });
+  // A sentence with no tag in HTML is given.
+  const text = '<p>Fine.\nThis is very good. Next.</p>';
+  const [from, to] = ValeText.rewritableSentenceOf(text, ...at(text), true);
+  assert.equal(text.slice(from, to), 'This is very good.');
+});
+
 test('sentenceOf() follows the rule of SentenceContext on the server', () => {
   // The cases of tests/src/Unit/SentenceContextTest.php that are one line
   // with no markup, each with the word that is marked.

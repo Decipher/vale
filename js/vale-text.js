@@ -6,7 +6,8 @@
  * positions.ts and lib/text/remap.ts of the Vale browser extension,
  * https://github.com/vale-cli/vale-web, at commit
  * 4a0732a0cc8044e996936b638896b8261d9e6579. Changed to plain JavaScript.
- * sentenceOf(), htmlText() and align() are this module's own.
+ * sentenceOf(), rewritableSentenceOf(), htmlText() and align() are this
+ * module's own.
  *
  * MIT License
  *
@@ -401,6 +402,31 @@
         to -= 1;
       }
       return [from, to];
+    },
+
+    /**
+     * Gives the sentence around a span, when a rewrite can replace it.
+     *
+     * The sentence is found by its full stops, not by the markup. So in
+     * HTML source a sentence with a tag can start or end inside one, and a
+     * rewrite of it would break the markup. Such a sentence is not given.
+     *
+     * @param {string} text
+     *   The text.
+     * @param {number} start
+     *   The start of the span.
+     * @param {number} end
+     *   The end of the span, excluded.
+     * @param {boolean} html
+     *   Whether the text is HTML source.
+     *
+     * @return {Array<number>|null}
+     *   The start and end of the sentence, as sentenceOf() gives them, or
+     *   NULL when a rewrite cannot replace it.
+     */
+    rewritableSentenceOf(text, start, end, html) {
+      const [from, to] = this.sentenceOf(text, start, end);
+      return html && /[<>]/.test(text.slice(from, to)) ? null : [from, to];
     },
 
     /**
