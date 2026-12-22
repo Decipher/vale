@@ -207,6 +207,12 @@ test('rewritableSentenceOf() gives no sentence with a tag in HTML', () => {
       ValeText.sentenceOf(text, ...at(text)),
     );
   });
+  // A sentence in the middle of an attribute has no "<" or ">" of its own.
+  const inside = '<p title="Info. A very good one. More.">Text.</p>';
+  assert.equal(
+    ValeText.rewritableSentenceOf(inside, ...at(inside), true),
+    null,
+  );
   // A sentence with no tag in HTML is given.
   const text = '<p>Fine.\nThis is very good. Next.</p>';
   const [from, to] = ValeText.rewritableSentenceOf(text, ...at(text), true);

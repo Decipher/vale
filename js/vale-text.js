@@ -426,7 +426,14 @@
      */
     rewritableSentenceOf(text, start, end, html) {
       const [from, to] = this.sentenceOf(text, start, end);
-      return html && /[<>]/.test(text.slice(from, to)) ? null : [from, to];
+      if (!html) {
+        return [from, to];
+      }
+      // A sentence in the middle of an attribute has no "<" or ">" of its
+      // own, but the last one before it opens a tag.
+      const before = text.slice(0, from);
+      const inTag = before.lastIndexOf('<') > before.lastIndexOf('>');
+      return inTag || /[<>]/.test(text.slice(from, to)) ? null : [from, to];
     },
 
     /**
