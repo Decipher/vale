@@ -8,6 +8,7 @@ use Drupal\Core\Entity\Entity\EntityFormDisplay;
 use Drupal\Core\Field\WidgetInterface;
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\Tests\vale\Traits\ValeContentTrait;
 use Drupal\Tests\vale\Traits\ValeTestTrait;
 use Drupal\field\Entity\FieldConfig;
@@ -33,6 +34,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 class FieldTypeExtensionTest extends KernelTestBase {
 
+  use UserCreationTrait;
   use ValeContentTrait;
   use ValeTestTrait;
 
@@ -126,11 +128,21 @@ class FieldTypeExtensionTest extends KernelTestBase {
     $this->assertSame('details', $form['third_party_settings']['vale']['#type'] ?? NULL);
 
     $display = EntityFormDisplay::create(['targetEntityType' => 'node', 'bundle' => 'page', 'mode' => 'default', 'status' => TRUE]);
-    $widget = $display->setComponent('field_note', ['type' => 'string_textfield'])->getRenderer('field_note');
+    $widget = $display->setComponent('field_note', ['type' => 'vale_extend_test_note'])->getRenderer('field_note');
     $this->assertInstanceOf(WidgetInterface::class, $widget);
     $element = $this->container->get('class_resolver')->getInstanceFromDefinition(ValeWidgetHooks::class)
       ->settingsForm($widget, $this->field, 'default', [], new FormState());
     $this->assertArrayHasKey(ValeWidgetHooks::SETTING, $element);
+
+    // The widget's element for the "note" property gets the findings.
+    // User 1 has every permission, so the test uses another user.
+    $this->createUser();
+    $this->setCurrentUser($this->asAccount($this->createUser(['use vale check'])));
+    $form = ['#parents' => []];
+    $built = $widget->form(Node::create(['type' => 'page', 'title' => 'A page'])->get('field_note'), $form, new FormState());
+    $item = $built['widget'][0];
+    $this->assertIsString($item['note']['#attributes']['data-vale-findings'] ?? NULL);
+    $this->assertContains('vale/findings', $item['#attached']['library'] ?? []);
 
     $settings = $this->container->get('vale.browser')->attachments($this->field)['drupalSettings']['vale'];
     $this->assertTrue($settings['fields']['node.page.field_note']['plain']);

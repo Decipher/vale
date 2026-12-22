@@ -17,7 +17,7 @@ use Drupal\Core\TypedData\DataDefinition;
   id: 'vale_extend_test_note',
   label: new TranslatableMarkup('Note'),
   description: new TranslatableMarkup('A note, for testing Vale.'),
-  default_widget: 'string_textfield',
+  default_widget: 'vale_extend_test_note',
   default_formatter: 'string',
 )]
 class NoteItem extends FieldItemBase {
