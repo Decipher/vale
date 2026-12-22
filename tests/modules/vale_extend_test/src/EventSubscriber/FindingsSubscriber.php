@@ -52,15 +52,18 @@ class FindingsSubscriber implements EventSubscriberInterface {
     static::$texts[] = $event->text;
     static::$fields[] = $event->field?->getName();
 
+    $lines = explode("\n", $event->text);
     $alerts = [];
     foreach ($event->getAlerts() as $alert) {
-      if ($alert->match !== '' && str_contains($event->text, '"' . $alert->match . '"')) {
+      // The span says which occurrence this is. Only one in quotes goes.
+      $around = $alert->start < 2 ? '' : mb_substr($lines[$alert->line - 1] ?? '', $alert->start - 2, $alert->end - $alert->start + 3);
+      if ($alert->match !== '' && $around === '"' . $alert->match . '"') {
         continue;
       }
       $alerts[] = $alert->rule === 'Demo.Really' ? $alert->withLevel(Alert::WARNING) : $alert;
     }
     if (static::$flagTodo) {
-      foreach (explode("\n", $event->text) as $index => $line) {
+      foreach ($lines as $index => $line) {
         $column = mb_strpos($line, 'TODO');
         if ($column !== FALSE) {
           $alerts[] = new Alert('Extend.Todo', Alert::ERROR, 'Finish this before you publish it.', $index + 1, $column + 1, $column + 4, 'TODO');

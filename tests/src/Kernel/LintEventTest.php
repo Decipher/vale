@@ -177,6 +177,18 @@ class LintEventTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a subscriber can tell one occurrence of a match from another.
+   */
+  public function testQuotedOccurrence(): void {
+    $alerts = $this->container->get('vale.field_linter')->lintText($this->field(), 'It is very and "very".', 'plain_text')->alerts;
+    // Only the "very" in quotes is dropped.
+    $this->assertSame(
+      ['Demo.Very:1:7:10'],
+      array_map(static fn (Alert $alert): string => "$alert->rule:$alert->line:$alert->start:$alert->end", $alerts),
+    );
+  }
+
+  /**
    * Tests that a subscriber's changes are not kept in the runner's cache.
    */
   public function testNotCached(): void {

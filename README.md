@@ -344,11 +344,14 @@ class QuotesSubscriber implements EventSubscriberInterface {
   }
 
   public function onValueLinted(ValueLintedEvent $event): void {
+    $lines = explode("\n", $event->text);
+    // Drops a finding whose own occurrence is in double quotes.
     $alerts = array_filter(
       $event->getAlerts(),
-      fn (Alert $alert): bool => !str_contains($event->text, '"' . $alert->match . '"'),
+      fn (Alert $alert): bool => $alert->start < 2
+        || mb_substr($lines[$alert->line - 1] ?? '', $alert->start - 2, $alert->end - $alert->start + 3) !== '"' . $alert->match . '"',
     );
-    foreach (explode("\n", $event->text) as $index => $line) {
+    foreach ($lines as $index => $line) {
       if (($column = mb_strpos($line, 'TODO')) !== FALSE) {
         $alerts[] = new Alert('MyModule.Todo', Alert::ERROR, 'Finish this first.', $index + 1, $column + 1, $column + 4, 'TODO');
       }
