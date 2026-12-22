@@ -138,17 +138,21 @@ sure what the house style asks for, call vale_list_rules first.
 
 ## A chatbot that uses Vale
 
-The `vale_ai_assistant` recipe sets up the AI module's chatbot to check and
-fix text with Vale. It adds an AI Agents agent, **Vale style editor**, with
+The `vale_ai_assistant` recipe sets up the AI Chatbot to check and fix text
+with Vale. It adds an AI Agents agent, **Vale style editor**, with
 the three Vale tools, and an AI Assistant of the same name that runs it. Ask
 the assistant to check a text, or a text for a field, and to fix it: it
 rewrites the sentences with alerts and checks each rewrite with Vale before
 it shows it. It cannot save content.
 
 ```sh
-composer require 'drupal/tool:^1.0@beta' drupal/ai drupal/ai_agents
+composer require 'drupal/tool:^1.0@beta' drupal/ai drupal/ai_agents drupal/ai_deepchat
 drush recipe modules/contrib/vale/recipes/vale_ai_assistant
 ```
+
+[AI Deepchat](https://www.drupal.org/project/ai_deepchat) provides the AI
+Chatbot and needs Drupal 11.4 or later. On an older Drupal, leave it out: AI
+1.5 has its own copy.
 
 `drush recipe` needs Drush 13 or later, and Drush 13.7.5 or later on Drupal
 11.4. With an older Drush, such as Drush 12 on Drupal 10, run core's own
