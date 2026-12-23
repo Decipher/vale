@@ -26,12 +26,21 @@ NEON
   echo "[ai] Drupal $version cannot run the AI module, so it is not added."
   exit 0
 fi
-if [ -d build/web/modules/contrib/ai_agents ] && [ -d build/web/modules/contrib/token ] && [ -d build/web/modules/contrib/ai_context ]; then
+# AI 1.6 deprecates its own copy of the AI Chatbot, for AI Deepchat. Both need
+# Drupal 11.4 or later. Older versions get AI 1.5, which has the chatbot.
+deepchat=
+if php -r 'exit(version_compare($argv[1], "11.4", ">=") ? 0 : 1);' "$version"; then
+  deepchat=1
+fi
+if [ -d build/web/modules/contrib/ai_agents ] && [ -d build/web/modules/contrib/token ] && [ -d build/web/modules/contrib/ai_context ] && { [ -z "$deepchat" ] || [ -d build/web/modules/contrib/ai_deepchat ]; }; then
   exit 0
 fi
 # AI Automators, which ValeGuardrailAutomatorTest runs, needs Token. The
 # test also runs the guardrail with Context Control Center.
 packages=('drupal/ai:^1.5@beta' 'drupal/ai_agents:^1.3' 'drupal/token:^1.15' 'drupal/ai_context:^1.0')
+if [ -n "$deepchat" ]; then
+  packages+=('drupal/ai_deepchat:^1.6')
+fi
 # The development site's chatbot needs a model provider. CI makes no calls to
 # one, so it does not get it.
 if [ -z "${CI:-}" ]; then
