@@ -52,6 +52,13 @@ variables:
 # as scripts/assemble-canvas.sh does for a scaffold build.
 .composer-base:
   before_script:
+    # The template installs the newest Drush when the project names none.
+    # Drush 15 has no DrushTestTrait, which DrushLintTest uses, so stay on the
+    # versions before it. The next major jobs choose their own Drush below.
+    - |
+      if [[ $DRUPAL_CORE != main* ]]; then
+        composer require --dev --no-update --no-interaction 'drush/drush:^12 || ^13 || ^14'
+      fi
     - |
       # The next major jobs name core's main branch, such as main-dev.
       # A range such as ~11.0 resolves to the newest 11.x, so only its major
