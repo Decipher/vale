@@ -44,6 +44,16 @@ variables:
   # instances fail where Drupal.org fails.
   _PHPUNIT_CONCURRENT: 1
 
+# The template installs the newest Drush when the project names none. Drush 15
+# has no DrushTestTrait, which DrushLintTest uses, so stay on the versions
+# before it. The next major jobs choose their own Drush below.
+.composer-base:
+  before_script:
+    - |
+      if [[ $DRUPAL_CORE != main* ]]; then
+        composer require --dev --no-update --no-interaction 'drush/drush:^12 || ^13 || ^14'
+      fi
+
 # Coding standards and static analysis gate a merge, rather than warn.
 cspell:
   allow_failure: false
