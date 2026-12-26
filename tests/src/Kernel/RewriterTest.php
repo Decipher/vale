@@ -143,6 +143,26 @@ class RewriterTest extends KernelTestBase {
   }
 
   /**
+   * A code fence that a model puts around its whole answer is left out.
+   */
+  public function testFence(): void {
+    foreach (["```\nGood.\n```", "```markdown\nGood.\n```\n", "~~~~ md\r\nGood.\r\n~~~~"] as $answer) {
+      $this->script([$answer]);
+      $this->assertSame('Good.', $this->rewriter()->rewrite('Very.', $this->alerts('very'), 'md'));
+    }
+    $this->script(["```\n\n```"]);
+    $this->assertSame(RewriteException::EMPTY, $this->failure(fn (): string => $this->rewriter()->rewrite('Very.', $this->alerts('very'), 'md'))->reason);
+    // One inside the answer stays, and so do two that start and end it.
+    foreach (["Good.\n```\na\n```", "```\na\n```\nGood.\n```\nb\n```"] as $answer) {
+      $this->script([$answer]);
+      $this->assertSame($answer, $this->rewriter()->rewrite('Very.', $this->alerts('very'), 'md'));
+    }
+    // So does one that the text has.
+    $this->script(["```\ngood\n```"]);
+    $this->assertSame("```\ngood\n```", $this->rewriter()->rewrite("```\nvery\n```", $this->alerts('very'), 'md'));
+  }
+
+  /**
    * The hosts of a text's web addresses are found.
    */
   public function testHostsIn(): void {

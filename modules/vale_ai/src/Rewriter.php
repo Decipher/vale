@@ -74,6 +74,25 @@ class Rewriter {
   }
 
   /**
+   * Takes off a code fence that is around the whole of a model's answer.
+   *
+   * A model often puts its answer in one. Vale skips a code block, so it
+   * would find nothing in such an answer.
+   *
+   * @param string $answer
+   *   The answer.
+   *
+   * @return string
+   *   The answer without the fence and the white space around it.
+   */
+  public static function withoutFence(string $answer): string {
+    $answer = trim($answer);
+    // A line in the answer that closes the fence means the last line closes
+    // another one.
+    return preg_match('/^(`{3,}|~{3,})[^\n]*\n((?:(?!\1).*\n)*)\1$/', $answer, $matches) ? trim($matches[2]) : $answer;
+  }
+
+  /**
    * Says whether the site has a default chat model.
    *
    * @return bool
@@ -169,6 +188,10 @@ class Rewriter {
       $this->guardedRequest->restore($depth);
     }
     $rewritten = $answer instanceof ChatMessage ? trim($answer->getText()) : '';
+    // A fence that the text has is part of it.
+    if (self::withoutFence($text) === trim($text)) {
+      $rewritten = self::withoutFence($rewritten);
+    }
     if ($rewritten === '') {
       throw new RewriteException(RewriteException::EMPTY);
     }

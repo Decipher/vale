@@ -242,6 +242,12 @@ class SuggestControllerTest extends KernelTestBase implements LoggerInterface {
       // A rewrite is asked for as prose, so one that is JSON is read whole.
       [, $response] = $this->suggest($this->body('It is very, very good.'), ['["very"]']);
       $this->assertNull($response['suggestion'], $action);
+      // Vale skips a code block, so a fence around the rewrite is left out.
+      $guardrail->set('guardrail_settings', ['markup' => 'md', 'level' => 'error', 'action' => $action])->save();
+      foreach (["```json\n[\"very\"]\n```", "```\nIt is very good.\n```"] as $fenced) {
+        [, $response] = $this->suggest($this->body('It is very, very good.'), [$fenced]);
+        $this->assertNull($response['suggestion'], $action);
+      }
     }
 
     // A guardrail that rewrites has nothing to add to a rewrite.
