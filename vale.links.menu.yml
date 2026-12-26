@@ -7,6 +7,8 @@ vale.canvas_settings:
   title: 'Canvas page prose checks'
   description: 'Check the text in the components of Canvas pages with Vale.'
   route_name: vale.canvas_settings
+  # Drupal leaves the link out when the provider is not installed.
+  provider: canvas
   # Not under the Vale link: someone who may set up Canvas pages may not be
   # allowed the site settings, and a link under one they cannot open is
   # hidden.

@@ -55,6 +55,9 @@ and this project adheres to
   of the rule list. A field couldn't turn one off or change its level, and
   `vale:rules` and `vale_list_rules` didn't show them. They are now listed
   when `.vale.ini` turns them on.
+- On a site without Canvas, the Vale settings page logged an error that the
+  route `vale.canvas_settings` does not exist. The links to the Canvas settings
+  are now added only when Canvas is installed.
 
 ### Security
 

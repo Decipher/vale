@@ -16,6 +16,8 @@ use Drupal\Core\Extension\ThemeInstallerInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Field\Entity\BaseFieldOverride;
 use Drupal\Core\Form\FormState;
+use Drupal\Core\Menu\LocalTaskManagerInterface;
+use Drupal\Core\Menu\MenuLinkManagerInterface;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
@@ -400,6 +402,21 @@ final class CanvasPageTest extends KernelTestBase {
       'Vale could not check this text. This component uses an older version, which does not say whether this prop holds text.',
       implode("\n", $this->valeViolations($refused->validate())),
     );
+  }
+
+  /**
+   * The settings page has its tab and its menu link when Canvas is installed.
+   *
+   * SettingsLinksTest has the test without Canvas.
+   */
+  public function testSettingsLinks(): void {
+    // Views adds tabs from the list it stores when routes are rebuilt.
+    $this->container->get('router.builder')->rebuild();
+    $tabs = $this->container->get(LocalTaskManagerInterface::class)->getDefinitions();
+    $this->assertArrayHasKey('vale.canvas_settings', $tabs);
+    $links = $this->container->get(MenuLinkManagerInterface::class);
+    $links->rebuild();
+    $this->assertTrue($links->hasDefinition('vale.canvas_settings'));
   }
 
   /**
