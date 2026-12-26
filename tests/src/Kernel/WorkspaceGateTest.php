@@ -324,7 +324,7 @@ class WorkspaceGateTest extends KernelTestBase {
     $this->config('vale.settings')->set('publish_only', TRUE)->save();
     $this->config('vale.settings')->set('fail_closed', TRUE)->save();
     $this->stagePage('Fine.');
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $this->assertStringContainsString('Prose in Stage not checked:', (string) $this->publish());
     $this->assertSame(0, $this->livePages());
   }
@@ -375,7 +375,7 @@ class WorkspaceGateTest extends KernelTestBase {
   public function testUnavailableBlocks(): void {
     $this->setMode('block');
     $this->stagePage('Fine.');
-    $this->setSetting('vale_binary', NULL);
+    $this->setSetting('vale_binary', FALSE);
     $this->assertStringContainsString('Prose in Stage not checked:', (string) $this->publish());
     $this->assertSame(0, $this->livePages());
   }
