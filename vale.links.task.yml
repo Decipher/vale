@@ -5,5 +5,7 @@ vale.settings:
 vale.canvas_settings:
   title: 'Canvas'
   route_name: vale.canvas_settings
+  # Adds the link only when Canvas is installed.
+  deriver: '\Drupal\vale\Plugin\Derivative\CanvasSettingsLink'
   base_route: vale.settings
   weight: 10
