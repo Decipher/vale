@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Drupal\Tests\vale\Kernel;
 
 use Drupal\Core\Extension\Requirement\RequirementSeverity;
+use Drupal\Core\File\Exception\FileException;
+use Drupal\Core\File\FileSystem as DrupalFileSystem;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\vale\Traits\ValeTestTrait;
@@ -206,6 +208,256 @@ class ValeRunnerTest extends KernelTestBase {
     // An unchanged configuration still hits the cache in a new request.
     $this->freshRunner()->lint('This is very good.', 'md', 'node.page.field_text');
     $this->assertCount(7, $this->valeRuns());
+  }
+
+  /**
+   * Tests that several values go to one Vale run, each with its own result.
+   */
+  public function testLintMany(): void {
+    $values = [
+      'text' => ['text' => "This is very good.\nWe delve, really.", 'extension' => 'md', 'name' => 'node.page.field_text'],
+      // A value under the same name is a file of its own.
+      'again' => ['text' => 'Really fine.', 'extension' => 'md', 'name' => 'node.page.field_text'],
+      'html' => ['text' => "<p>Fine.</p>\nThis is <em>very</em> good.", 'extension' => 'html', 'name' => 'node.page.body'],
+      'plain' => ['text' => 'Fine.', 'extension' => 'txt', 'name' => 'node.page.title'],
+      // The same text under the same name is linted once.
+      'same' => ['text' => 'Really fine.', 'extension' => 'md', 'name' => 'node.page.field_text'],
+      'empty' => ['text' => "  \n"],
+    ];
+    $results = $this->runner()->lintMany($values);
+
+    $this->assertSame(array_keys($values), array_keys($results));
+    $this->assertSame(['node.page.field_text.md node.page.field_text.md node.page.body.html node.page.title.txt'], $this->valeRuns());
+    $this->assertSame(['Demo.Very', 'Demo.Delve', 'Demo.Really'], array_map(static fn (Alert $alert): string => $alert->rule, $results['text']->alerts));
+    $this->assertSame([[2, 13, 16]], array_map(static fn (Alert $alert): array => [$alert->line, $alert->start, $alert->end], $results['html']->alerts));
+    $this->assertEquals($results['again'], $results['same']);
+    $this->assertTrue($results['empty']->isChecked());
+
+    // The results are cached under the keys lint() uses.
+    $this->runner()->lintMany($values);
+    $this->runner()->lint('Really fine.', 'md', 'node.page.field_text');
+    $this->assertCount(1, $this->valeRuns());
+
+    // Each value gets what a run of its own gives.
+    $this->container->get('cache.vale')->deleteAll();
+    foreach ($values as $key => $value) {
+      $this->assertEquals($this->runner()->lint($value['text'], $value['extension'] ?? 'html', $value['name'] ?? 'text'), $results[$key], $key);
+    }
+
+    // A run holds at most 50 values. One left over runs by itself.
+    $many = [];
+    for ($i = 0; $i < 51; $i++) {
+      $many[] = ['text' => "Value $i is very good.", 'extension' => 'txt', 'name' => 'node.page.field_text'];
+    }
+    $before = count($this->valeRuns());
+    $results = $this->runner()->lintMany($many);
+    $this->assertCount(51, array_filter($results, static fn (LintResult $result): bool => count($result->alerts) === 1));
+    $runs = array_slice($this->valeRuns(), $before);
+    $this->assertCount(2, $runs);
+    $this->assertCount(50, explode(' ', $runs[0]));
+    $this->assertSame('node.page.field_text.txt', $runs[1]);
+
+    // Without Vale, no value is checked.
+    $this->setSetting('vale_binary', NULL);
+    $results = $this->runner()->lintMany($values);
+    $this->assertSame([LintResult::UNAVAILABLE], array_values(array_unique(array_map(static fn (LintResult $result): string => $result->status, $results))));
+  }
+
+  /**
+   * Tests that a run of several values that fails runs each by itself.
+   */
+  public function testLintManyFailures(): void {
+    $this->config('vale.settings')->set('timeout', 1)->save();
+    foreach (['FAKE_CRASH', 'FAKE_TIMEOUT', 'FAKE_GARBAGE', 'FAKE_KILLED', 'FAKE_STRAY'] as $marker) {
+      $this->setUpVale();
+      $this->container->get('cache.vale')->deleteAll();
+      $results = $this->runner()->lintMany([
+        'good' => ['text' => 'Very good.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+        'bad' => ['text' => "$marker here.", 'extension' => 'txt', 'name' => 'node.page.field_text'],
+        'other' => ['text' => 'Really.', 'extension' => 'txt', 'name' => 'node.page.field_callout'],
+      ]);
+      $this->assertSame(['Demo.Very'], array_map(static fn (Alert $alert): string => $alert->rule, $results['good']->alerts), $marker);
+      $this->assertSame(['Demo.Really'], array_map(static fn (Alert $alert): string => $alert->rule, $results['other']->alerts), $marker);
+      // The bad value fails as it does in a run of its own.
+      $this->assertEquals($this->runner()->lint("$marker here.", 'txt', 'node.page.field_text'), $results['bad'], $marker);
+      $this->assertSame([
+        'node.page.field_text.txt node.page.field_text.txt node.page.field_callout.txt',
+        'node.page.field_text.txt',
+        'node.page.field_text.txt',
+        'node.page.field_callout.txt',
+        // A failure is not cached, so the comparison above runs again.
+        ...($results['bad']->isChecked() ? [] : ['node.page.field_text.txt']),
+      ], $this->valeRuns(), $marker);
+    }
+
+    // A name too long for a file name cannot be written, so each text runs
+    // by itself.
+    $this->setUpVale();
+    $this->container->get('cache.vale')->deleteAll();
+    $long = str_repeat('a', 300);
+    $results = $this->runner()->lintMany([
+      'good' => ['text' => 'Very good.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'long' => ['text' => 'Really.', 'extension' => 'txt', 'name' => $long],
+    ]);
+    $this->assertSame(['Demo.Very'], array_map(static fn (Alert $alert): string => $alert->rule, $results['good']->alerts));
+    $this->assertSame(['Demo.Really'], array_map(static fn (Alert $alert): string => $alert->rule, $results['long']->alerts));
+    $this->assertSame(['node.page.field_text.txt', $long . '.txt'], $this->valeRuns());
+
+    // When no directory can be made for the files, each value runs by
+    // itself.
+    $this->setUpVale();
+    $this->container->get('cache.vale')->deleteAll();
+    $this->setSetting('file_temp_path', $this->valeDirectory . '/missing');
+    // The file system reads the setting when it is made.
+    $this->container->set('file_system', NULL);
+    $results = $this->freshRunner()->lintMany([
+      'good' => ['text' => 'Very good.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'other' => ['text' => 'Really.', 'extension' => 'txt', 'name' => 'node.page.field_callout'],
+    ]);
+    $this->assertSame($this->valeDirectory . '/missing', $this->container->get('file_system')->getTempDirectory());
+    $this->assertSame(['Demo.Very'], array_map(static fn (Alert $alert): string => $alert->rule, $results['good']->alerts));
+    $this->assertSame(['Demo.Really'], array_map(static fn (Alert $alert): string => $alert->rule, $results['other']->alerts));
+    $this->assertSame(['node.page.field_text.txt', 'node.page.field_callout.txt'], $this->valeRuns());
+  }
+
+  /**
+   * Tests that the results survive files that cannot be removed.
+   */
+  public function testLintManyCleanupFailure(): void {
+    // This file system cannot remove anything until the test is done.
+    $file_system = new class($this->container->get('stream_wrapper_manager'), $this->container->get('settings')) extends DrupalFileSystem {
+
+      /**
+       * The paths it was asked to remove.
+       *
+       * @var string[]
+       */
+      public array $kept = [];
+
+      /**
+       * Whether it removes paths again.
+       */
+      public bool $removes = FALSE;
+
+      /**
+       * {@inheritdoc}
+       */
+      public function deleteRecursive($path, ?callable $callback = NULL) {
+        if ($this->removes) {
+          return parent::deleteRecursive($path, $callback);
+        }
+        $this->kept[] = $path;
+        throw new FileException("Failed to unlink file '$path'.");
+      }
+
+      /**
+       * Removes the paths it kept.
+       */
+      public function clean(): void {
+        $this->removes = TRUE;
+        foreach ($this->kept as $path) {
+          $this->deleteRecursive($path);
+        }
+      }
+
+    };
+    $this->container->set('file_system', $file_system);
+    $results = $this->freshRunner()->lintMany([
+      'good' => ['text' => 'Very good.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'other' => ['text' => 'Really.', 'extension' => 'txt', 'name' => 'node.page.field_callout'],
+    ]);
+    $this->assertSame(['Demo.Very'], array_map(static fn (Alert $alert): string => $alert->rule, $results['good']->alerts));
+    $this->assertSame(['Demo.Really'], array_map(static fn (Alert $alert): string => $alert->rule, $results['other']->alerts));
+    $this->assertSame(['node.page.field_text.txt node.page.field_callout.txt'], $this->valeRuns());
+
+    // A run that fails is still tried again one value at a time.
+    $this->setUpVale();
+    $this->container->get('cache.vale')->deleteAll();
+    $results = $this->freshRunner()->lintMany([
+      'good' => ['text' => 'Very good.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'bad' => ['text' => 'FAKE_CRASH here.', 'extension' => 'txt', 'name' => 'node.page.field_callout'],
+    ]);
+    $this->assertSame(['Demo.Very'], array_map(static fn (Alert $alert): string => $alert->rule, $results['good']->alerts));
+    $this->assertFalse($results['bad']->isChecked());
+    $this->assertSame([
+      'node.page.field_text.txt node.page.field_callout.txt',
+      'node.page.field_text.txt',
+      'node.page.field_callout.txt',
+    ], $this->valeRuns());
+    $this->assertCount(2, $file_system->kept);
+    $file_system->clean();
+  }
+
+  /**
+   * Tests that a value a section names exactly runs by itself.
+   *
+   * Vale matches a section against the path it is given. A file in a
+   * directory would not match a section that names the bare file, so such a
+   * value goes to Vale on standard input, as lint() sends it.
+   */
+  public function testLintManyExactSection(): void {
+    file_put_contents($this->valeDirectory . '/.vale.ini', "\n[node.page.field_exact.txt]\nLang = fr\n", FILE_APPEND);
+    // A package's settings are matched the same way, even when the file
+    // starts with a byte order mark.
+    mkdir($this->valeDirectory . '/styles/.vale-config');
+    file_put_contents($this->valeDirectory . '/styles/.vale-config/0-Package.ini', "\xEF\xBB\xBF[node.page.field_package.txt]\nDemo.Very = NO\n");
+    $results = $this->runner()->lintMany([
+      'exact' => ['text' => 'Très beau.', 'extension' => 'txt', 'name' => 'node.page.field_exact'],
+      'text' => ['text' => 'Très very.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'callout' => ['text' => 'Really.', 'extension' => 'md', 'name' => 'node.page.field_callout'],
+      'package' => ['text' => 'Really.', 'extension' => 'txt', 'name' => 'node.page.field_package'],
+    ]);
+    $this->assertSame(['Demo.Tres'], array_map(static fn (Alert $alert): string => $alert->rule, $results['exact']->alerts));
+    $this->assertSame(['Demo.Very'], array_map(static fn (Alert $alert): string => $alert->rule, $results['text']->alerts));
+    $this->assertSame(['node.page.field_text.txt node.page.field_callout.md', 'node.page.field_exact.txt', 'node.page.field_package.txt'], $this->valeRuns());
+
+    // With no configuration to read, no file is read as its name.
+    $this->setSetting('vale_config', NULL);
+    $this->assertFalse($this->container->get('vale.environment')->readsPathAsName('/tmp/0/text.txt', 'text.txt'));
+  }
+
+  /**
+   * Tests that a section with a set in its name does not stop batches.
+   */
+  public function testLintManySectionWithSet(): void {
+    file_put_contents($this->valeDirectory . '/.vale.ini', "\n[*.field_[ab].txt]\nDemo.Very = NO\n", FILE_APPEND);
+    $this->runner()->lintMany([
+      'text' => ['text' => 'Very.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'callout' => ['text' => 'Really.', 'extension' => 'md', 'name' => 'node.page.field_callout'],
+    ]);
+    $this->assertSame(['node.page.field_text.txt node.page.field_callout.md'], $this->valeRuns());
+  }
+
+  /**
+   * Tests that nothing is linted as a file when Vale may skip files.
+   *
+   * Vale leaves a file it skips out of its output, as it does a file without
+   * alerts, but it never skips standard input.
+   */
+  public function testLintManyIgnoredPaths(): void {
+    $ini = (string) file_get_contents($this->valeDirectory . '/.vale.ini');
+    file_put_contents($this->valeDirectory . '/.vale.ini', "IgnoredPaths = **\n" . $ini);
+    $this->runner()->lintMany([
+      'text' => ['text' => 'Very.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'callout' => ['text' => 'Really.', 'extension' => 'md', 'name' => 'node.page.field_callout'],
+    ]);
+    $this->assertSame(['node.page.field_text.txt', 'node.page.field_callout.md'], $this->valeRuns());
+
+    // An empty list skips nothing.
+    file_put_contents($this->valeDirectory . '/.vale.ini', "IgnoredPaths =\n" . $ini);
+    $this->assertTrue($this->container->get('vale.environment')->readsPathAsName('/tmp/0/text.txt', 'text.txt'));
+  }
+
+  /**
+   * Tests that nothing is linted as a file when a section has a condition.
+   */
+  public function testLintManyConditionalSection(): void {
+    file_put_contents($this->valeDirectory . '/.vale.ini', "\n[node.page.field_text.txt if 1 < 2]\nDemo.Very = NO\n", FILE_APPEND);
+    $this->runner()->lintMany([
+      'text' => ['text' => 'Very.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'callout' => ['text' => 'Really.', 'extension' => 'md', 'name' => 'node.page.field_callout'],
+    ]);
+    $this->assertSame(['node.page.field_text.txt', 'node.page.field_callout.md'], $this->valeRuns());
   }
 
   /**
