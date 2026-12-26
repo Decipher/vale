@@ -58,9 +58,6 @@ class RewriteSuggestionTest extends ValeFunctionalJavascriptTestBase {
       $this->markTestSkipped("The AI module's test provider is not in this build.");
     }
     $this->container->get('module_installer')->install(['vale_ai', 'ai_test', 'vale_ai_test']);
-    // Drupal 10 keeps the old container, which has no schema for the AI
-    // module's settings.
-    $this->rebuildContainer();
     $this->config('ai.settings')->set('default_providers.chat', ['provider_id' => 'vale_scripted', 'model_id' => 'rewriter'])->save();
 
     FilterFormat::create(['format' => 'rich', 'name' => 'Rich', 'filters' => []])->save();
@@ -176,8 +173,6 @@ class RewriteSuggestionTest extends ValeFunctionalJavascriptTestBase {
   public function testCard(): void {
     $this->logIn();
     $this->drupalGet('node/add/page');
-    // Drupal 10 types assertSession() as the plain WebAssert.
-    /** @var \Drupal\FunctionalJavascriptTests\WebDriverWebAssert $session */
     $session = $this->assertSession();
     $this->assertNotNull($session->waitForElement('css', '.form-item-field-rich-0-value .ck-editor__editable'));
     $this->assertStringEndsWith('/vale/suggest', (string) $this->getDrupalSettings()['vale']['suggest']);
@@ -262,8 +257,6 @@ class RewriteSuggestionTest extends ValeFunctionalJavascriptTestBase {
   public function testCardKeyboard(): void {
     $this->logIn();
     $this->drupalGet('node/add/page');
-    // Drupal 10 types assertSession() as the plain WebAssert.
-    /** @var \Drupal\FunctionalJavascriptTests\WebDriverWebAssert $session */
     $session = $this->assertSession();
     $this->assertNotNull($session->waitForElement('css', '.form-item-field-rich-0-value .ck-editor__editable'));
     $this->editor(sprintf('editor.setData(%s);', json_encode(self::HTML)));
@@ -316,8 +309,6 @@ class RewriteSuggestionTest extends ValeFunctionalJavascriptTestBase {
   public function testList(): void {
     $this->logIn();
     $this->drupalGet('node/add/page');
-    // Drupal 10 types assertSession() as the plain WebAssert.
-    /** @var \Drupal\FunctionalJavascriptTests\WebDriverWebAssert $session */
     $session = $this->assertSession();
     $page = $this->getSession()->getPage();
     $list = '.form-item-field-text-0-value + .vale-findings';
@@ -373,8 +364,6 @@ class RewriteSuggestionTest extends ValeFunctionalJavascriptTestBase {
   public function testWithoutPermission(): void {
     $this->logIn(FALSE);
     $this->drupalGet('node/add/page');
-    // Drupal 10 types assertSession() as the plain WebAssert.
-    /** @var \Drupal\FunctionalJavascriptTests\WebDriverWebAssert $session */
     $session = $this->assertSession();
     $this->assertArrayNotHasKey('suggest', $this->getDrupalSettings()['vale']);
 

@@ -15,10 +15,3 @@ services:
       - '@config.factory'
       - '@vale_ai.guarded_request'
   Drupal\vale_ai\Rewriter: '@vale_ai.rewriter'
-  # Hook classes. Drupal 11.1 and later register these by themselves.
-  # Drupal 10 does not, and its procedural hooks in vale_ai.module fetch
-  # them from here.
-  Drupal\vale_ai\Hook\ValeAiHooks:
-    arguments:
-      - '@current_user'
-      - '@vale_ai.rewriter'

@@ -408,7 +408,7 @@ class SuggestControllerTest extends KernelTestBase implements LoggerInterface {
    * Tests what the browser is given, and where the library loads.
    */
   public function testBrowser(): void {
-    $hooks = $this->container->get(ValeAiHooks::class);
+    $hooks = $this->container->get('class_resolver')->getInstanceFromDefinition(ValeAiHooks::class);
     $settings = static function (array $settings) use (&$hooks): array {
       $hooks->jsSettingsAlter($settings, new AttachedAssets());
       return $settings;
@@ -417,7 +417,7 @@ class SuggestControllerTest extends KernelTestBase implements LoggerInterface {
     // An author who may get rewrites is given the address, on a page that
     // shows findings.
     $this->setUpCurrentUser([], self::PERMISSIONS);
-    $hooks = $this->container->get(ValeAiHooks::class);
+    $hooks = $this->container->get('class_resolver')->getInstanceFromDefinition(ValeAiHooks::class);
     $this->assertSame(['vale' => ['fields' => [], 'suggest' => '/vale/suggest', 'suggestMaxLength' => 5000]], $settings(['vale' => ['fields' => []]]));
     $this->assertSame(['other' => []], $settings(['other' => []]));
 
@@ -430,7 +430,7 @@ class SuggestControllerTest extends KernelTestBase implements LoggerInterface {
     // An author without both permissions is not.
     foreach ([['use vale check'], ['use vale ai rewrites']] as $permissions) {
       $this->setUpCurrentUser([], $permissions);
-      $hooks = $this->container->get(ValeAiHooks::class);
+      $hooks = $this->container->get('class_resolver')->getInstanceFromDefinition(ValeAiHooks::class);
       $this->assertSame(['vale' => []], $settings(['vale' => []]));
     }
 
