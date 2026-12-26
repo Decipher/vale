@@ -298,7 +298,12 @@
         },
         replace: (html) => {
           const range = this.sentenceRange(name);
-          if (!range || given === null || this.htmlOf(range) !== given) {
+          if (
+            editor.isReadOnly ||
+            !range ||
+            given === null ||
+            this.htmlOf(range) !== given
+          ) {
             return false;
           }
           // The block is the context, so the rewrite is read as text in it
@@ -347,7 +352,11 @@
         this.card.show(
           found.alert,
           mark.getBoundingClientRect(),
-          this.context(mark.dataset.valeMarker),
+          // An action changes the text, which a read-only editor does not
+          // allow.
+          this.editor.isReadOnly
+            ? undefined
+            : this.context(mark.dataset.valeMarker),
         );
       }
     }
@@ -497,7 +506,7 @@
       };
 
       this.draws += 1;
-      const old = this.markers();
+      const old = new Set(this.markers());
       const added = [];
       alerts.forEach((alert, n) => {
         const source = ValeText.offsetsOf(html, alert.line, [
@@ -530,9 +539,26 @@
         ) {
           return;
         }
+        const range = model.createRange(start, end);
+        // A finding that is still there keeps its mark, so its card stays
+        // open and a rewrite it asked for can still be used.
+        const same = Array.from(old).find((name) => {
+          const known = this.found.get(name);
+          return (
+            known &&
+            ['rule', 'level', 'message', 'link'].every(
+              (key) => known.alert[key] === alert[key],
+            ) &&
+            model.markers.get(name).getRange().isEqual(range)
+          );
+        });
+        if (same) {
+          old.delete(same);
+          return;
+        }
         const name = `vale:${this.draws}:${n}`;
         this.found.set(name, { alert, text: marked });
-        added.push({ name, range: model.createRange(start, end) });
+        added.push({ name, range });
       });
 
       model.change((writer) => {

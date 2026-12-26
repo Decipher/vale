@@ -349,13 +349,106 @@ class RewriteSuggestionTest extends ValeFunctionalJavascriptTestBase {
     $this->assertTrue($this->getSession()->getPage()->waitFor(10, fn (): bool => (bool) $this->getSession()->evaluateScript('Boolean(window.valeTestBox.querySelector(".vale-suggest__use"))')));
     $this->getSession()->executeScript('window.valeTestBox.querySelector(".vale-suggest__use").click();');
     $this->assertSame('This is very fine.', $this->textValue());
-    $this->assertSame('This text has changed. Try again.', $this->getSession()->evaluateScript('window.valeTestBox.querySelector(".vale-suggest__status").textContent'));
+    $this->assertSame('This text has changed, or cannot be edited. Try again.', $this->getSession()->evaluateScript('window.valeTestBox.querySelector(".vale-suggest__status").textContent'));
 
     // An editor that cannot be written to from the list gets no action.
     $this->assertNotNull($session->waitForElement('css', '.form-item-field-basic-0-value .ck-editor__editable'));
     $this->editor("editor.setData('<p>This is very good.</p>');", 'field_basic');
     $this->assertNotNull($session->waitForElementVisible('css', '.form-item-field-basic-0-value + .vale-findings tr.vale-findings__row--error'));
     $session->elementNotExists('css', '.form-item-field-basic-0-value + .vale-findings .vale-suggest');
+  }
+
+  /**
+   * Tests that a rewrite survives a check that finds the same again.
+   */
+  public function testCardAcrossChecks(): void {
+    $this->logIn();
+    $this->drupalGet('node/add/page');
+    $session = $this->assertSession();
+    $this->assertNotNull($session->waitForElement('css', '.form-item-field-rich-0-value .ck-editor__editable'));
+    $this->editor("editor.setData('<p>This is very good.</p><p>Last.</p>');");
+    $mark = $session->waitForElementVisible('css', '.ck-editor__editable .vale-mark--error');
+    $this->assertNotNull($mark);
+    $this->script(['This is good.']);
+    $mark->mouseOver();
+    $ask = $session->waitForElementVisible('css', '.vale-card .vale-suggest__ask');
+    $this->assertNotNull($ask);
+    $ask->click();
+    $this->assertNotNull($session->waitForElementVisible('css', '.vale-card .vale-suggest__text'));
+
+    // The author adds another finding, which shows once the text is checked
+    // again. The first one's card still shows its rewrite.
+    $this->editor("editor.model.change((writer) => writer.insertText('Very. ', editor.model.document.getRoot().getChild(1), 0));");
+    $this->assertJsCondition("document.querySelectorAll('.ck-editor__editable .vale-mark--error').length === 2");
+    $use = $session->elementExists('css', '.vale-card .vale-suggest__use');
+    $this->assertTrue($use->isVisible());
+
+    // A read-only editor takes no rewrite, and its cards offer none.
+    $this->editor("editor.enableReadOnlyMode('test');");
+    $use->click();
+    $this->assertSame('<p>This is very good.</p><p>Very. Last.</p>', $this->editor('return editor.getData();'));
+    $session->elementTextContains('css', '.vale-card .vale-suggest__status', 'This text has changed, or cannot be edited. Try again.');
+    $session->elementExists('css', '.form-item-field-text-0-value')->mouseOver();
+    $this->assertTrue($session->waitForElementRemoved('css', '.vale-card:not([hidden])'));
+    $session->elementExists('css', '.ck-editor__editable .vale-mark--error')->mouseOver();
+    $this->assertNotNull($session->waitForElementVisible('css', '.vale-card[role="tooltip"]'));
+    $session->elementNotExists('css', '.vale-card .vale-suggest');
+  }
+
+  /**
+   * Tests that each of two identical sentences keeps its own rewrite.
+   */
+  public function testListIdenticalSentences(): void {
+    $this->logIn();
+    $this->drupalGet('node/add/page');
+    $session = $this->assertSession();
+    $page = $this->getSession()->getPage();
+    $list = '.form-item-field-text-0-value + .vale-findings';
+    $page->fillField('field_text[0][value]', "This is very good.\nThis is very good.");
+    $this->assertNotNull($session->waitForElementVisible('css', $list . ' tr.vale-findings__row--error:nth-of-type(2) .vale-suggest__ask'));
+
+    $this->script(['This is good.']);
+    $page->findAll('css', $list . ' .vale-suggest__ask')[1]->click();
+    $this->assertNotNull($session->waitForElementVisible('css', $list . ' tr:nth-of-type(2) .vale-suggest__text'));
+    // Text before both sentences moves them, and the list is made again.
+    $field = "document.querySelector('[name=\"field_text[0][value]\"]')";
+    $this->getSession()->executeScript("$field.value = 'Really.\\n' + $field.value; $field.dispatchEvent(new Event('input', { bubbles: true }));");
+    $this->assertJsCondition("document.querySelectorAll('$list tr.vale-findings__row').length === 3");
+    $session->elementExists('css', $list . ' .vale-suggest__use:not([hidden])')->click();
+    $this->assertSame("Really.\nThis is very good.\nThis is good.", $this->textValue());
+  }
+
+  /**
+   * Tests that a field that cannot be changed gets findings and no action.
+   */
+  public function testListReadOnly(): void {
+    $this->logIn();
+    $this->drupalGet('node/add/page');
+    $session = $this->assertSession();
+    $page = $this->getSession()->getPage();
+    $list = '.form-item-field-text-0-value + .vale-findings';
+    $page->fillField('field_text[0][value]', 'This is very good.');
+    $ask = $session->waitForElementVisible('css', $list . ' .vale-suggest__ask');
+    $this->assertNotNull($ask);
+    $this->script(['This is good.']);
+    $ask->click();
+    $use = $session->waitForElementVisible('css', $list . ' .vale-suggest__use');
+    $this->assertNotNull($use);
+
+    // The field can become read-only after the rewrite was asked for.
+    $field = "document.querySelector('[name=\"field_text[0][value]\"]')";
+    $this->getSession()->executeScript("$field.readOnly = true;");
+    $use->click();
+    $this->assertSame('This is very good.', $this->textValue());
+
+    foreach (['readOnly', 'disabled'] as $state) {
+      $this->getSession()->executeScript("$field.readOnly = false; $field.disabled = false; $field.value = 'This is very good. $state'; $field.dispatchEvent(new Event('input', { bubbles: true }));");
+      $this->assertNotNull($session->waitForElementVisible('css', $list . ' .vale-suggest__ask'));
+      $this->getSession()->executeScript("$field.$state = true; $field.value = 'It is very $state.'; $field.dispatchEvent(new Event('input', { bubbles: true }));");
+      $this->assertTrue($session->waitForElementRemoved('css', $list . ' .vale-suggest'), $state);
+      $this->assertNotNull($session->waitForElementVisible('css', $list . ' tr.vale-findings__row--error'), $state);
+      $session->elementNotExists('css', $list . ' .vale-suggest');
+    }
   }
 
   /**

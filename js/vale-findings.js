@@ -153,6 +153,20 @@
   }
 
   /**
+   * Tells whether the author can change a field's text.
+   *
+   * @param {HTMLElement} element
+   *   The field.
+   *
+   * @return {boolean}
+   *   FALSE when the field, or a fieldset around it, is disabled, or the
+   *   field is read-only.
+   */
+  function isWritable(element) {
+    return !element.readOnly && !element.matches(':disabled');
+  }
+
+  /**
    * The findings of one text area or text field.
    */
   class FindingsList {
@@ -445,9 +459,17 @@
      */
     context(ref) {
       const { element } = this;
-      // Where the sentence an action was last given is, and what it was. A
-      // rewrite of it must not go over text the author has changed since.
+      // The sentence an action was last given. A rewrite of it must not go
+      // over text the author has changed since.
       let given = null;
+      // The finding can have moved since the last call.
+      const sentenceSpan = () =>
+        ValeText.rewritableSentenceOf(
+          element.value,
+          ref.finding.start,
+          ref.finding.end,
+          this.holdsHtml(),
+        );
       return {
         field: {
           entity_type: this.value.entityType,
@@ -458,28 +480,21 @@
           langcode: this.value.langcode || null,
         },
         sentence: () => {
-          const span = ValeText.rewritableSentenceOf(
-            element.value,
-            ref.finding.start,
-            ref.finding.end,
-            this.holdsHtml(),
-          );
-          if (!span) {
-            given = null;
-            return '';
-          }
-          const [from, to] = span;
-          given = { from, to, text: element.value.slice(from, to) };
-          return given.text;
+          const span = sentenceSpan();
+          given = span ? element.value.slice(...span) : null;
+          return given || '';
         },
         replace: (text) => {
+          const span = sentenceSpan();
           if (
+            !span ||
             given === null ||
-            element.value.slice(given.from, given.to) !== given.text
+            element.value.slice(...span) !== given ||
+            !isWritable(element)
           ) {
             return false;
           }
-          element.setRangeText(text, given.from, given.to, 'end');
+          element.setRangeText(text, ...span, 'end');
           // The list hears of the change as it does of typing.
           element.dispatchEvent(new Event('input', { bubbles: true }));
           element.focus();
@@ -527,8 +542,8 @@
      */
     actionsOf(finding) {
       // An action changes the text, so it is offered only where the text
-      // can be selected.
-      if (editorOf(this.element)) {
+      // can be selected and changed.
+      if (editorOf(this.element) || !isWritable(this.element)) {
         return [];
       }
       const span = ValeText.rewritableSentenceOf(
@@ -542,14 +557,20 @@
       }
       const [from, to] = span;
       const sentence = this.text.slice(from, to);
-      const key = [
+      const same = [
         finding.alert.rule,
         finding.alert.message,
         finding.start - from,
         finding.end - from,
         sentence,
       ].join('\n');
-      let kept = this.shown.has(key) ? null : this.actions.get(key);
+      // Two sentences can be the same, so they are told apart by their order.
+      let n = 0;
+      while (this.shown.has(`${n}\n${same}`)) {
+        n += 1;
+      }
+      const key = `${n}\n${same}`;
+      let kept = this.actions.get(key);
       if (kept) {
         kept.ref.finding = finding;
       } else {

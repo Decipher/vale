@@ -247,7 +247,9 @@
           context.keep(false);
           Drupal.announce(Drupal.t('The rewrite is in the text.'));
         } else {
-          reset(Drupal.t('This text has changed. Try again.'));
+          reset(
+            Drupal.t('This text has changed, or cannot be edited. Try again.'),
+          );
         }
       });
       dismiss.addEventListener('click', () => {
