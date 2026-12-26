@@ -991,37 +991,40 @@ class ValeEnvironment {
     $reason = $this->unavailableReason();
     if ($reason === NULL && $this->version() === NULL) {
       $reason = (string) (Settings::get('vale_binary') === NULL
-        ? $this->t('The binary at @binary, beside the web root, did not report a Vale version.', ['@binary' => $this->binary()])
+        ? $this->t('The binary beside the web root did not report a Vale version.')
         : $this->t('The binary set in settings.php did not report a Vale version.'));
+    }
+    // Say which files are found or looked for without a setting, so that is
+    // no surprise. Only administrators see this, so it gives the paths.
+    $found = [];
+    foreach ([
+      'vale_binary' => [$this->binary(), static::BINARY_PATH],
+      'vale_config' => [$this->configPath(), static::CONFIG_PATH],
+    ] as $setting => [$path, $default]) {
+      if (Settings::get($setting) === NULL) {
+        $arguments = ['@setting' => $setting, '@path' => $this->besideWebRoot($default)];
+        $found[] = $path === NULL
+          ? $this->t("\$settings['@setting'] is not set, so it looks for @path, beside the web root.", $arguments)
+          : $this->t("\$settings['@setting'] is not set, so it uses @path, beside the web root.", $arguments);
+      }
     }
     if ($reason !== NULL) {
       return [
         'available' => FALSE,
         'value' => (string) $this->t('Not available'),
-        'description' => $reason . ' ' . $effect,
+        'description' => implode(' ', [$reason, $effect, ...$found]),
       ];
     }
-    $parts = [
-      $this->formatPlural(
-        count($this->rules()),
-        'Using @binary with @config. Its styles hold 1 rule.',
-        'Using @binary with @config. Its styles hold @count rules.',
-        ['@binary' => $this->binary(), '@config' => $this->configPath()],
-      ),
-    ];
-    // Say which files were found without a setting, so that is no surprise.
-    foreach (['vale_binary' => $this->binary(), 'vale_config' => $this->configPath()] as $setting => $path) {
-      if (Settings::get($setting) === NULL) {
-        $parts[] = $this->t("\$settings['@setting'] is not set, so it uses @path, beside the web root.", [
-          '@setting' => $setting,
-          '@path' => $path,
-        ]);
-      }
-    }
+    $using = $this->formatPlural(
+      count($this->rules()),
+      'Using @binary with @config. Its styles hold 1 rule.',
+      'Using @binary with @config. Its styles hold @count rules.',
+      ['@binary' => $this->binary(), '@config' => $this->configPath()],
+    );
     return [
       'available' => TRUE,
       'value' => (string) $this->version(),
-      'description' => implode(' ', array_map(strval(...), $parts)),
+      'description' => implode(' ', [$using, ...$found]),
     ];
   }
 

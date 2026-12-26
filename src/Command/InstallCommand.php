@@ -82,8 +82,14 @@ final class InstallCommand extends Command {
     }
     $io = new SymfonyStyle($input, $output);
     $io->success(sprintf('Installed Vale at %s.', $binary));
-    if ($binary !== $default) {
-      $io->writeln('Add this to settings.php:');
+    $used = $this->valeEnvironment->binary();
+    if ($used === NULL || realpath($used) !== realpath($binary)) {
+      // A setting that is set stops the search beside the web root.
+      $io->writeln(match (TRUE) {
+        Settings::get('vale_binary') === NULL => 'Add this to settings.php:',
+        $binary === $default => "\$settings['vale_binary'] in settings.php does not name this binary. Remove it, or change it to:",
+        default => "\$settings['vale_binary'] in settings.php does not name this binary. Change it to:",
+      });
       $io->writeln(OutputFormatter::escape(sprintf("  \$settings['vale_binary'] = %s;", $this->setting($binary, dirname(DRUPAL_ROOT)))));
     }
     if ($this->valeEnvironment->configPath() === NULL) {

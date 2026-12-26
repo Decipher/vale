@@ -534,9 +534,11 @@ class ValeCommandsTest extends KernelTestBase {
 
     // The site finds the binary there with no setting. It has a .vale.ini,
     // so nothing is said about that either.
+    $this->setSetting('vale_binary', NULL);
     $tester = $this->runInstall($options, new Response(200, [], $archive));
     $this->assertSame(0, $tester->getStatusCode());
     $this->assertTrue(is_executable($site . '/bin/vale'));
+    $this->assertSame($site . '/bin/vale', $this->container->get('vale.environment')->binary());
     $this->assertStringContainsString('Installed Vale at ' . $site . '/bin/vale.', $tester->getDisplay());
     $this->assertStringNotContainsString('settings.php', $tester->getDisplay());
 
@@ -555,6 +557,22 @@ class ValeCommandsTest extends KernelTestBase {
       $this->assertStringContainsString("\$settings['vale_config'] in settings.php does not name a file Vale can read.", $tester->getDisplay());
       $this->assertStringContainsString('remove it and add a .vale.ini at ' . $site . '/.vale.ini', $tester->getDisplay());
     }
+
+    // A setting that keeps the site from the new binary is pointed out.
+    foreach ([FALSE, $site . '/other/vale'] as $binary) {
+      $this->setSetting('vale_binary', $binary);
+      $tester = $this->runInstall($options, new Response(200, [], $archive));
+      $this->assertSame(0, $tester->getStatusCode());
+      $this->assertStringContainsString("\$settings['vale_binary'] in settings.php does not name this binary. Remove it, or change it to:", $tester->getDisplay());
+      $this->assertStringContainsString("\$settings['vale_binary'] = '" . $site . "/bin/vale';", $tester->getDisplay());
+    }
+
+    // One that names it by another path is not.
+    mkdir($site . '/web');
+    $this->setSetting('vale_binary', $site . '/web/../bin/vale');
+    $tester = $this->runInstall($options, new Response(200, [], $archive));
+    $this->assertSame(0, $tester->getStatusCode());
+    $this->assertStringNotContainsString('vale_binary', $tester->getDisplay());
   }
 
   /**

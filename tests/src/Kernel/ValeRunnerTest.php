@@ -448,6 +448,11 @@ class ValeRunnerTest extends KernelTestBase {
     $this->assertStringContainsString('The Vale binary is not set, and bin/vale beside the web root', $reason);
     // Content authors see the reason, so it does not say where the site is.
     $this->assertStringNotContainsString($this->valeDirectory, $reason);
+    // Only administrators see the status report, so it gives both paths.
+    $status = $environment->status();
+    $this->assertFalse($status['available']);
+    $this->assertStringContainsString("\$settings['vale_binary'] is not set, so it looks for $binary, beside the web root.", $status['description']);
+    $this->assertStringContainsString("\$settings['vale_config'] is not set, so it uses $config, beside the web root.", $status['description']);
 
     // A file that is not executable is not used either.
     mkdir($this->valeDirectory . '/bin');
@@ -487,7 +492,7 @@ class ValeRunnerTest extends KernelTestBase {
     try {
       $status = $this->freshEnvironment($root)->status();
       $this->assertFalse($status['available']);
-      $this->assertStringStartsWith("The binary at $binary, beside the web root, did not report a Vale version.", $status['description']);
+      $this->assertStringStartsWith('The binary beside the web root did not report a Vale version.', $status['description']);
     }
     finally {
       unset($_ENV['FAKE_PROBE_FAIL']);
