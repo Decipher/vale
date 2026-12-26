@@ -7,6 +7,8 @@ vale.canvas_settings:
   title: 'Canvas page prose checks'
   description: 'Check the text in the components of Canvas pages with Vale.'
   route_name: vale.canvas_settings
+  # Adds the link only when Canvas is installed.
+  deriver: '\Drupal\vale\Plugin\Derivative\CanvasSettingsLink'
   # Not under the Vale link: someone who may set up Canvas pages may not be
   # allowed the site settings, and a link under one they cannot open is
   # hidden.
