@@ -1042,6 +1042,21 @@ class ValeEnvironment {
   }
 
   /**
+   * Gives where a directory for the browser build is on disk.
+   *
+   * @param string $directory
+   *   A path from the web root, an absolute path or a stream URI.
+   *
+   * @return string
+   *   The absolute path or stream URI.
+   */
+  public function inWebRoot(string $directory): string {
+    return StreamWrapperManager::getScheme($directory) !== FALSE || str_starts_with($directory, '/')
+      ? $directory
+      : $this->appRoot . '/' . $directory;
+  }
+
+  /**
    * Gives where one file of the browser build is on disk.
    *
    * @param string $file
@@ -1051,11 +1066,7 @@ class ValeEnvironment {
    *   The path or stream URI.
    */
   protected function wasmPath(string $file): string {
-    $directory = $this->wasmDirectory();
-    if (StreamWrapperManager::getScheme($directory) !== FALSE || str_starts_with($directory, '/')) {
-      return $directory . '/' . $file;
-    }
-    return $this->appRoot . '/' . $directory . '/' . $file;
+    return $this->inWebRoot($this->wasmDirectory()) . '/' . $file;
   }
 
   /**

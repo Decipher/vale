@@ -107,13 +107,12 @@ final class InstallCommand extends Command {
       return self::SUCCESS;
     }
 
+    // The site looks for the browser build there when no setting names it.
+    $wasmDefault = $this->valeEnvironment->inWebRoot(ValeEnvironment::WASM_DIRECTORY);
     $wasm = $input->getOption('wasm-dir');
-    $wasm = is_string($wasm) ? rtrim($wasm, '/') : DRUPAL_ROOT . '/' . ValeEnvironment::WASM_DIRECTORY;
     // The site reads a relative vale_wasm from the web root, so a relative
     // directory is taken from there too, wherever the command is run.
-    if (!str_starts_with($wasm, '/') && !str_contains($wasm, '://')) {
-      $wasm = DRUPAL_ROOT . '/' . $wasm;
-    }
+    $wasm = is_string($wasm) ? $this->valeEnvironment->inWebRoot(rtrim($wasm, '/')) : $wasmDefault;
     $wasmSha256 = $input->getOption('wasm-sha256');
     try {
       $installed = $this->valeInstaller->installWasm($wasm, $version, is_string($wasmSha256) ? $wasmSha256 : NULL);
@@ -127,17 +126,14 @@ final class InstallCommand extends Command {
       return self::SUCCESS;
     }
     $io->success(sprintf("Installed Vale's browser build in %s.", $wasm));
-    $used = $this->valeEnvironment->wasmDirectory();
-    if (!str_starts_with($used, '/') && !str_contains($used, '://')) {
-      $used = DRUPAL_ROOT . '/' . $used;
-    }
+    $used = $this->valeEnvironment->inWebRoot($this->valeEnvironment->wasmDirectory());
     if ($used !== $wasm && (realpath($used) === FALSE || realpath($used) !== realpath($wasm))) {
       $io->writeln(match (TRUE) {
         Settings::get('vale_wasm') === NULL => 'Add this to settings.php:',
-        $wasm === DRUPAL_ROOT . '/' . ValeEnvironment::WASM_DIRECTORY => "\$settings['vale_wasm'] in settings.php does not name this directory. Remove it, or change it to:",
+        $wasm === $wasmDefault => "\$settings['vale_wasm'] in settings.php does not name this directory. Remove it, or change it to:",
         default => "\$settings['vale_wasm'] in settings.php does not name this directory. Change it to:",
       });
-      $io->writeln(OutputFormatter::escape(sprintf("  \$settings['vale_wasm'] = %s;", $this->setting($wasm, DRUPAL_ROOT, ''))));
+      $io->writeln(OutputFormatter::escape(sprintf("  \$settings['vale_wasm'] = %s;", $this->setting($wasm, rtrim($this->valeEnvironment->inWebRoot(''), '/'), ''))));
     }
     return self::SUCCESS;
   }
