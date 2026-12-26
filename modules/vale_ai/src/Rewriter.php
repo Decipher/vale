@@ -118,6 +118,10 @@ class Rewriter {
    * @param string $guidance
    *   The instructions the text was written to, when the caller has them.
    *   The model is told to keep to their style, tone and wording.
+   * @param bool $guardrail
+   *   Whether the Vale guardrail asks for the rewrite. It then lets the
+   *   answer through, as it checks each rewrite itself. Any other rewrite
+   *   it still stops when it is set to stop.
    *
    * @return string
    *   The rewritten text.
@@ -125,7 +129,7 @@ class Rewriter {
    * @throws \Drupal\vale_ai\RewriteException
    *   When no model gave a rewrite.
    */
-  public function rewrite(string $text, array $alerts, string $markup, array $tags = ['vale_rewrite'], ?array $hosts = NULL, string $guidance = ''): string {
+  public function rewrite(string $text, array $alerts, string $markup, array $tags = ['vale_rewrite'], ?array $hosts = NULL, string $guidance = '', bool $guardrail = FALSE): string {
     $default = $this->model();
     if ($default === NULL) {
       throw new RewriteException(RewriteException::NO_MODEL);
@@ -141,9 +145,7 @@ class Rewriter {
       "The text:\n" . $text,
     ]));
     $input = new ChatInput([new ChatMessage('user', $prompt)]);
-    // Vale checks each rewrite here, so the Vale guardrail lets the answer
-    // through when the AI module runs it on this request.
-    $this->guardedRequest->rewrite($input);
+    $this->guardedRequest->rewrite($input, $guardrail);
     if ($hosts !== NULL) {
       // The list takes the place of the one in the settings for this
       // request, so it holds both. A link to another host loses its
@@ -238,18 +240,20 @@ class Rewriter {
    *   them.
    * @param string $guidance
    *   The instructions the text was written to, as rewrite() takes them.
+   * @param bool $guardrail
+   *   Whether the Vale guardrail asks for the rewrite.
    *
    * @return \Drupal\vale_ai\RewriteResult
    *   The version with the fewest alerts, and why the rewriting ended early
    *   when it did.
    */
-  public function improve(string $text, array $alerts, string $markup, callable $check, array $tags = ['vale_rewrite'], ?array $hosts = NULL, string $guidance = ''): RewriteResult {
+  public function improve(string $text, array $alerts, string $markup, callable $check, array $tags = ['vale_rewrite'], ?array $hosts = NULL, string $guidance = '', bool $guardrail = FALSE): RewriteResult {
     // The best text so far is the one with the fewest alerts.
     $best = ['text' => $text, 'alerts' => $alerts];
     $current = $best;
     for ($attempt = 0; $attempt < self::ATTEMPTS && $best['alerts'] !== []; $attempt++) {
       try {
-        $rewritten = $this->rewrite($current['text'], $current['alerts'], $markup, $tags, $hosts, $guidance);
+        $rewritten = $this->rewrite($current['text'], $current['alerts'], $markup, $tags, $hosts, $guidance, $guardrail);
       }
       catch (RewriteException $e) {
         return new RewriteResult($best['text'], $best['alerts'], $e);

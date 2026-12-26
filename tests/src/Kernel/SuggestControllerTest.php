@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Drupal\Tests\vale\Kernel;
 
 use Composer\InstalledVersions;
+use Drupal\ai\Entity\AiGuardrail;
+use Drupal\ai\Entity\AiGuardrailSet;
 use Drupal\Core\Asset\AttachedAssets;
 use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\Core\Logger\RfcLoggerTrait;
@@ -203,6 +205,47 @@ class SuggestControllerTest extends KernelTestBase implements LoggerInterface {
     $page->save();
     [$status, $response] = $this->suggest(['id' => $page->id(), 'langcode' => 'en'] + $this->body('Very good.'), ['Good.']);
     $this->assertSame([200, 'Good.'], [$status, $response['suggestion']]);
+  }
+
+  /**
+   * Tests that a Vale guardrail on every request can stop a rewrite.
+   */
+  public function testGlobalGuardrail(): void {
+    $this->setUpCurrentUser([], self::PERMISSIONS);
+    $guardrail = AiGuardrail::create([
+      'id' => 'vale_style',
+      'label' => 'Vale style',
+      'description' => '',
+      'guardrail' => 'vale',
+      'guardrail_settings' => ['markup' => 'html', 'level' => 'error', 'action' => 'stop'],
+    ]);
+    $guardrail->save();
+    AiGuardrailSet::create([
+      'id' => 'vale_style',
+      'label' => 'Vale style',
+      'description' => '',
+      'stop_threshold' => 0.8,
+      'pre_generate_guardrails' => ['plugin_id' => []],
+      'post_generate_guardrails' => ['plugin_id' => ['vale_style']],
+    ])->save();
+    $this->config('ai.settings')->set('global_guardrails', ['vale_style'])->save();
+
+    foreach (['stop', 'rewrite_stop'] as $action) {
+      $guardrail->set('guardrail_settings', ['markup' => 'html', 'level' => 'error', 'action' => $action])->save();
+      // The rewrite is better than the sentence, but an alert is left.
+      [$status, $response] = $this->suggest($this->body('It is very, very good.'), ['It is very good.', 'It is very good.']);
+      $this->assertSame([200, NULL], [$status, $response['suggestion']], $action);
+      $this->assertCount(1, $this->prompts(), $action);
+      // A rewrite with no alerts passes.
+      [, $response] = $this->suggest($this->body('It is very, very good.'), ['It is good.']);
+      $this->assertSame('It is good.', $response['suggestion'], $action);
+    }
+
+    // A guardrail that rewrites has nothing to add to a rewrite.
+    $guardrail->set('guardrail_settings', ['markup' => 'html', 'level' => 'error', 'action' => 'rewrite'])->save();
+    [, $response] = $this->suggest($this->body('It is very, very good.'), ['It is very good.', 'It is very good.', 'Never used.']);
+    $this->assertSame('It is very good.', $response['suggestion']);
+    $this->assertCount(2, $this->prompts());
   }
 
   /**

@@ -74,8 +74,9 @@ good, [here](https://example.com)." may come back as "This is **good**,
 - A list under an editor that cannot mark findings has no button, as the
   list cannot change that editor's text. Nor does a sentence with a tag in a
   text area of HTML source, as a rewrite could break the markup.
-- A Vale guardrail under **Global AI guardrails** also runs on these
-  requests. See [A guardrail for AI responses](guardrail.md).
+- A Vale guardrail under **Global AI guardrails** that can stop an answer
+  also stops a rewrite with alerts left in it. See
+  [A guardrail for AI responses](guardrail.md).
 
 ## The Vale browser extension
 

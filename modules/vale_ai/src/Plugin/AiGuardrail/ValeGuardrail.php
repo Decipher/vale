@@ -145,10 +145,16 @@ final class ValeGuardrail extends AiGuardrailPluginBase implements ConfigurableI
       return new PassResult('The response has no text for Vale to check.', $this);
     }
     $input = $this->request->current();
-    if ($input instanceof InputInterface && $this->request->isRewrite($input)) {
+    if ($input instanceof InputInterface && $this->request->isOwnRewrite($input)) {
       // A module that runs this guardrail itself gets no cover from the AI
       // module, which then checks the answer to the request for a rewrite.
       return new PassResult('The response is a rewrite that this guardrail asked for.', $this);
+    }
+    // Vale checks a rewrite an author asks for, and the author sees it before
+    // it is used. So it is not rewritten again, but it can be stopped.
+    $rewrite = $input instanceof InputInterface && $this->request->isRewrite($input);
+    if ($rewrite && $this->action() === self::REWRITE) {
+      return new PassResult('The response is a rewrite that Vale checks.', $this);
     }
     if ($input instanceof ChatInput && $this->offersVale($input)) {
       // Such a request can check its own text, and its answer can be a
@@ -181,7 +187,7 @@ final class ValeGuardrail extends AiGuardrailPluginBase implements ConfigurableI
     if ($total === 0) {
       return new PassResult(sprintf('Vale found no alerts at level %s or above.', $this->level()), $this);
     }
-    if ($this->action() === self::STOP) {
+    if ($rewrite || $this->action() === self::STOP) {
       return $this->stopped(array_merge(...array_column($parts, 'alerts')));
     }
 
@@ -254,6 +260,7 @@ final class ValeGuardrail extends AiGuardrailPluginBase implements ConfigurableI
       // The AI module's own settings decide which links a rewrite keeps.
       NULL,
       $asked instanceof ChatInput ? trim($asked->getSystemPrompt()) : '',
+      TRUE,
     );
     if ($result->failure instanceof RewriteException) {
       $failed = TRUE;
