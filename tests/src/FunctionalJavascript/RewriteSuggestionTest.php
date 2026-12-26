@@ -359,6 +359,27 @@ class RewriteSuggestionTest extends ValeFunctionalJavascriptTestBase {
   }
 
   /**
+   * Tests that a rewrite adds no tags to the HTML source in a text area.
+   */
+  public function testListHtmlSource(): void {
+    $this->logIn();
+    $this->drupalGet('node/add/page');
+    $session = $this->assertSession();
+    $list = '.form-item-field-text-0-value + .vale-findings';
+    $this->getSession()->getPage()->fillField('field_text[0][value]', "<div>\nThis is very good.\n</div>");
+    $ask = $session->waitForElementVisible('css', $list . ' .vale-suggest__ask');
+    $this->assertNotNull($ask);
+    $this->script(['<p>This is good.</p></div>']);
+    $ask->click();
+    $text = $session->waitForElementVisible('css', $list . ' .vale-suggest__text');
+    $this->assertNotNull($text);
+    // The author sees what goes in the text.
+    $this->assertSame('This is good.', $text->getText());
+    $session->elementExists('css', $list . ' .vale-suggest__use')->click();
+    $this->assertSame("<div>\nThis is good.\n</div>", $this->textValue());
+  }
+
+  /**
    * Tests that a rewrite survives a check that finds the same again.
    */
   public function testCardAcrossChecks(): void {

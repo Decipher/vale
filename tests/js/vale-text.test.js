@@ -236,6 +236,23 @@ test('rewritableSentenceOf() gives no sentence with a tag in HTML', () => {
   assert.equal(text.slice(from, to), 'This is very good.');
 });
 
+test('withoutTags() takes the tags and comments out of HTML source', () => {
+  [
+    ['This is good.', 'This is good.'],
+    ['<p>This is <em>good</em>.</p>', 'This is good.'],
+    ['This is good.</div><!-- a > b -->', 'This is good.'],
+    ['This <a title="0 > 1">is</a> good.', 'This is good.'],
+    // What is left when a tag is taken out can be a tag.
+    ['This is <<b>p>good.', 'This is good.'],
+    // A tag that is not closed would take in the text after it.
+    ['This is good.<p title="', 'This is good.'],
+    // The rest stays as it is written.
+    ['Is 0 < 1 &amp; 2 > 1?', 'Is 0 < 1 &amp; 2 > 1?'],
+  ].forEach(([html, expected]) => {
+    assert.equal(ValeText.withoutTags(html), expected);
+  });
+});
+
 test('sentenceOf() follows the rule of SentenceContext on the server', () => {
   // The cases of tests/src/Unit/SentenceContextTest.php that are one line
   // with no markup, each with the word that is marked.

@@ -464,6 +464,10 @@
       // The sentence an action was last given. A rewrite of it must not go
       // over text the author has changed since.
       let given = null;
+      // The sentence has no tags, so a rewrite of it adds none to HTML
+      // source. One could change what is around the sentence.
+      const clean = (text) =>
+        this.holdsHtml() ? ValeText.withoutTags(text) : text;
       // The finding can have moved since the last call.
       const sentenceSpan = () =>
         ValeText.rewritableSentenceOf(
@@ -496,13 +500,13 @@
           ) {
             return false;
           }
-          element.setRangeText(text, ...span, 'end');
+          element.setRangeText(clean(text), ...span, 'end');
           // The list hears of the change as it does of typing.
           element.dispatchEvent(new Event('input', { bubbles: true }));
           element.focus();
           return true;
         },
-        show: (text) => text,
+        show: clean,
         // A row stays until the text changes.
         keep: () => {},
       };

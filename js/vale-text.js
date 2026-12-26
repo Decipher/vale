@@ -6,8 +6,8 @@
  * positions.ts and lib/text/remap.ts of the Vale browser extension,
  * https://github.com/vale-cli/vale-web, at commit
  * 4a0732a0cc8044e996936b638896b8261d9e6579. Changed to plain JavaScript.
- * sentenceOf(), rewritableSentenceOf(), htmlText() and align() are this
- * module's own.
+ * sentenceOf(), rewritableSentenceOf(), withoutTags(), htmlText() and
+ * align() are this module's own.
  *
  * MIT License
  *
@@ -36,6 +36,10 @@
 
 ((global) => {
   const wordChar = /[\p{L}\p{N}_'\u2019-]/u;
+  // A ">" in quotes does not end a tag. A tag or comment that is not closed
+  // goes on to the end of the text.
+  const tags =
+    /<!--[^]*?(?:-->|$)|<[/!?]?[a-z](?:[^>"']|"[^"]*(?:"|$)|'[^']*(?:'|$))*(?:>|$)/gi;
   const reference = /^&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]*);/i;
 
   /**
@@ -433,14 +437,31 @@
         return null;
       }
       // A sentence in the middle of an attribute has no "<" or ">" of its
-      // own, but it is inside a tag. A ">" in quotes does not end the tag. A
-      // tag or comment that is not closed goes on to the end of the text.
-      const tags =
-        /<!--[^]*?(?:-->|$)|<[/!?]?[a-z](?:[^>"']|"[^"]*(?:"|$)|'[^']*(?:'|$))*(?:>|$)/gi;
+      // own, but it is inside a tag.
       const inTag = Array.from(text.matchAll(tags)).some(
         (tag) => tag.index < from && from < tag.index + tag[0].length,
       );
       return inTag ? null : [from, to];
+    },
+
+    /**
+     * Takes the tags and comments out of HTML source.
+     *
+     * @param {string} html
+     *   The HTML source.
+     *
+     * @return {string}
+     *   The text, with its character references as they were.
+     */
+    withoutTags(html) {
+      let before;
+      let text = html;
+      // What is left around a tag can be a tag too.
+      do {
+        before = text;
+        text = text.replace(tags, '');
+      } while (text !== before);
+      return text;
     },
 
     /**
