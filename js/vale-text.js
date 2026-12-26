@@ -429,11 +429,18 @@
       if (!html) {
         return [from, to];
       }
+      if (/[<>]/.test(text.slice(from, to))) {
+        return null;
+      }
       // A sentence in the middle of an attribute has no "<" or ">" of its
-      // own, but the last one before it opens a tag.
-      const before = text.slice(0, from);
-      const inTag = before.lastIndexOf('<') > before.lastIndexOf('>');
-      return inTag || /[<>]/.test(text.slice(from, to)) ? null : [from, to];
+      // own, but it is inside a tag. A ">" in quotes does not end the tag. A
+      // tag or comment that is not closed goes on to the end of the text.
+      const tags =
+        /<!--[^]*?(?:-->|$)|<[/!?]?[a-z](?:[^>"']|"[^"]*(?:"|$)|'[^']*(?:'|$))*(?:>|$)/gi;
+      const inTag = Array.from(text.matchAll(tags)).some(
+        (tag) => tag.index < from && from < tag.index + tag[0].length,
+      );
+      return inTag ? null : [from, to];
     },
 
     /**

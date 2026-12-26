@@ -213,6 +213,23 @@ test('rewritableSentenceOf() gives no sentence with a tag in HTML', () => {
     ValeText.rewritableSentenceOf(inside, ...at(inside), true),
     null,
   );
+  // Nor does a ">" in a quoted attribute end the tag.
+  ['"', "'"].forEach((quote) => {
+    const quoted = `<p title=${quote}Info > 0. A very good one. More.${quote}>Text.</p>`;
+    assert.equal(
+      ValeText.rewritableSentenceOf(quoted, ...at(quoted), true),
+      null,
+    );
+  });
+  // A "<" in a quoted attribute, or before a space, opens no tag.
+  [
+    '<p title="0 < 1">\nThis is very good.</p>',
+    '0 < 1.\nThis is very good.\n',
+  ].forEach((open) => {
+    const text = open.replace('.</p>', '.\n</p>');
+    const [from, to] = ValeText.rewritableSentenceOf(text, ...at(text), true);
+    assert.equal(text.slice(from, to), 'This is very good.');
+  });
   // A sentence with no tag in HTML is given.
   const text = '<p>Fine.\nThis is very good. Next.</p>';
   const [from, to] = ValeText.rewritableSentenceOf(text, ...at(text), true);
