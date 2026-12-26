@@ -239,6 +239,9 @@ class SuggestControllerTest extends KernelTestBase implements LoggerInterface {
       // A rewrite with no alerts passes.
       [, $response] = $this->suggest($this->body('It is very, very good.'), ['It is good.']);
       $this->assertSame('It is good.', $response['suggestion'], $action);
+      // A rewrite is asked for as prose, so one that is JSON is read whole.
+      [, $response] = $this->suggest($this->body('It is very, very good.'), ['["very"]']);
+      $this->assertNull($response['suggestion'], $action);
     }
 
     // A guardrail that rewrites has nothing to add to a rewrite.

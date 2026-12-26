@@ -162,8 +162,9 @@ final class ValeGuardrail extends AiGuardrailPluginBase implements ConfigurableI
       return new PassResult("The request offers Vale's tools, so its answer is not checked.", $this);
     }
     // In an answer that is JSON, only the values are prose. AI Automators
-    // asks for its field values as JSON.
-    $json = $this->json($text);
+    // asks for its field values as JSON. A rewrite is asked for as prose, so
+    // all of it is checked.
+    $json = $rewrite ? NULL : $this->json($text);
     if ($json === NULL && $input instanceof ChatInput && $input->getChatStructuredJsonSchema() !== []) {
       return new PassResult('The request asked for JSON, and the response is not JSON that Vale can read.', $this);
     }
