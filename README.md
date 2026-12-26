@@ -371,11 +371,19 @@ main one first. `format` names the property that holds the text format, or
 is `NULL` for plain text:
 
 ```php
-#[Hook('field_info_alter')]
-public function fieldInfoAlter(array &$info): void {
-  if (isset($info['my_note'])) {
-    $info['my_note']['vale'] = ['properties' => ['note'], 'format' => NULL];
+namespace Drupal\my_module\Hook;
+
+use Drupal\Core\Hook\Attribute\Hook;
+
+class MyNoteHooks {
+
+  #[Hook('field_info_alter')]
+  public function fieldInfoAlter(array &$info): void {
+    if (isset($info['my_note'])) {
+      $info['my_note']['vale'] = ['properties' => ['note'], 'format' => NULL];
+    }
   }
+
 }
 ```
 

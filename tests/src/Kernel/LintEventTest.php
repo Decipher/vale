@@ -242,6 +242,8 @@ class LintEventTest extends KernelTestBase {
     file_put_contents($directory . '/wasm_exec.js', '');
     $this->setSetting('vale_wasm', $directory);
 
+    // The build itself can be used, so only the subscriber turns it off.
+    $this->assertNotNull($this->container->get('vale.environment')->wasmUrls());
     $urls = $this->container->get('vale.browser')->attachments($this->field())['drupalSettings']['vale']['browser'];
     $this->assertNull($urls['module']);
     $this->assertNull($urls['loader']);
