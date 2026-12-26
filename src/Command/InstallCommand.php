@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\vale\Command;
 
 use Drupal\Core\Site\Settings;
+use Drupal\Core\StreamWrapper\StreamWrapperManager;
 use Drupal\vale\ValeEnvironment;
 use Drupal\vale\ValeInstaller;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -14,6 +15,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Filesystem\Path;
 
 /**
  * Downloads Vale, checks its checksum and installs it.
@@ -81,13 +83,15 @@ final class InstallCommand extends Command {
       return self::FAILURE;
     }
     // The site is not run from this directory, so a setting needs the whole
-    // path. A path given whole is kept, as it can go through a link that
-    // each release moves.
-    $binary = str_starts_with($binary, '/') ? $binary : (string) realpath($binary);
+    // path. Links in it are kept, as each release can move them.
+    $working = getcwd();
+    if ($working !== FALSE && !str_starts_with($binary, '/') && StreamWrapperManager::getScheme($binary) === FALSE) {
+      $binary = Path::makeAbsolute($binary, $working);
+    }
     $io = new SymfonyStyle($input, $output);
     $io->success(sprintf('Installed Vale at %s.', $binary));
     $used = $this->valeEnvironment->binary();
-    if ($used === NULL || realpath($used) !== realpath($binary)) {
+    if ($used === NULL || !$this->samePath($used, $binary)) {
       // A setting that is set stops the search beside the web root.
       $io->writeln(match (TRUE) {
         Settings::get('vale_binary') === NULL => 'Add this to settings.php:',
@@ -127,15 +131,36 @@ final class InstallCommand extends Command {
     }
     $io->success(sprintf("Installed Vale's browser build in %s.", $wasm));
     $used = $this->valeEnvironment->inWebRoot($this->valeEnvironment->wasmDirectory());
-    if ($used !== $wasm && (realpath($used) === FALSE || realpath($used) !== realpath($wasm))) {
+    $same = $this->samePath($used, $wasm);
+    // Browsers cannot load the build by a path outside the web root, even
+    // when a link under the web root leads to the same directory.
+    $root = $this->valeEnvironment->inWebRoot('');
+    $unserved = str_starts_with($used, '/') && !str_starts_with($used, $root) && str_starts_with($wasm, $root);
+    if (!$same || $unserved) {
       $io->writeln(match (TRUE) {
         Settings::get('vale_wasm') === NULL => 'Add this to settings.php:',
+        $same => "\$settings['vale_wasm'] in settings.php names this directory by a path outside the web root, which browsers cannot load. Change it to:",
         $wasm === $wasmDefault => "\$settings['vale_wasm'] in settings.php does not name this directory. Remove it, or change it to:",
         default => "\$settings['vale_wasm'] in settings.php does not name this directory. Change it to:",
       });
-      $io->writeln(OutputFormatter::escape(sprintf("  \$settings['vale_wasm'] = %s;", $this->setting($wasm, rtrim($this->valeEnvironment->inWebRoot(''), '/'), ''))));
+      $io->writeln(OutputFormatter::escape(sprintf("  \$settings['vale_wasm'] = %s;", $this->setting($wasm, rtrim($root, '/'), ''))));
     }
     return self::SUCCESS;
+  }
+
+  /**
+   * Says whether two paths lead to the same place.
+   *
+   * @param string $first
+   *   A path or stream URI.
+   * @param string $second
+   *   Another.
+   *
+   * @return bool
+   *   TRUE when they do. A stream URI is only the same as itself.
+   */
+  private function samePath(string $first, string $second): bool {
+    return $first === $second || (realpath($first) !== FALSE && realpath($first) === realpath($second));
   }
 
   /**

@@ -605,31 +605,45 @@ class ValeCommandsTest extends KernelTestBase {
   }
 
   /**
-   * Tests installing the binary into a directory given from where it runs.
+   * Tests installing the binary into a directory that is not a whole path.
    */
   public function testInstallRelativeDirectory(): void {
     $archive = $this->tarball(['vale' => "#!/bin/sh\necho 'vale version 9.9.9'\n"]);
+    $install = fn (string $directory): string => $this->runInstall(
+      ['--dir' => $directory, '--vale-version' => '9.9.9', '--sha256' => hash('sha256', $archive), '--no-wasm' => TRUE],
+      new Response(200, [], $archive),
+    )->getDisplay();
+    mkdir($this->valeDirectory . '/release-1');
+    symlink('release-1', $this->valeDirectory . '/current');
     $from = (string) getcwd();
     chdir($this->valeDirectory);
     try {
-      $tester = $this->runInstall(
-        ['--dir' => 'tools', '--vale-version' => '9.9.9', '--sha256' => hash('sha256', $archive), '--no-wasm' => TRUE],
-        new Response(200, [], $archive),
-      );
+      // The site is not run from there, so the setting has the whole path. A
+      // link in it is kept, as each release can move it.
+      foreach (['tools' => 'tools', './tools' => 'tools', 'current' => 'current'] as $directory => $path) {
+        $this->assertStringContainsString("\$settings['vale_binary'] = '" . $this->valeDirectory . "/$path/vale';", $install($directory));
+      }
     }
     finally {
       chdir($from);
     }
-    $this->assertSame(0, $tester->getStatusCode());
-    // The site is not run from there, so the setting has the whole path.
-    $this->assertStringContainsString("\$settings['vale_binary'] = '" . $this->valeDirectory . "/tools/vale';", $tester->getDisplay());
+
+    // A path given whole is kept as it is, since going up from a link leads
+    // to where the link points.
+    $directory = $this->valeDirectory . '/current/../bin';
+    $this->assertStringContainsString("\$settings['vale_binary'] = '$directory/vale';", $install($directory));
+
+    // A stream URI is a whole path already.
+    $display = $install('public://vale');
+    $this->assertStringContainsString('Installed Vale at public://vale/vale.', $display);
+    $this->assertStringContainsString("\$settings['vale_binary'] = 'public://vale/vale';", $display);
   }
 
   /**
    * Tests that a setting for another browser build is pointed out.
    */
   public function testInstallWasmSetting(): void {
-    $this->useOwnSite();
+    $site = $this->useOwnSite();
     $archive = $this->tarball(['vale' => "#!/bin/sh\necho 'vale version 9.9.9'\n"]);
     $wasm = $this->tarball(['vale.wasm' => "\0asm", 'wasm_exec.js' => '// Go.']);
     $install = fn (array $options): string => $this->runInstall(
@@ -653,6 +667,17 @@ class ValeCommandsTest extends KernelTestBase {
     }
     $this->setSetting('vale_wasm', 'libraries/vale');
     $this->assertStringNotContainsString('vale_wasm', $install([]));
+
+    // One that names it by a path outside the web root is, as browsers cannot
+    // load the build from there.
+    symlink($this->valeDirectory . '/new', $site . '/web/libraries/custom');
+    $this->setSetting('vale_wasm', $this->valeDirectory . '/new');
+    $display = $install(['--wasm-dir' => 'libraries/custom']);
+    $this->assertStringContainsString("\$settings['vale_wasm'] in settings.php names this directory by a path outside the web root, which browsers cannot load. Change it to:", $display);
+    $this->assertStringContainsString("\$settings['vale_wasm'] = \$app_root . '/libraries/custom';", $display);
+    symlink('custom', $site . '/web/libraries/alias');
+    $this->setSetting('vale_wasm', 'libraries/alias');
+    $this->assertStringNotContainsString('vale_wasm', $install(['--wasm-dir' => 'libraries/custom']));
   }
 
   /**
