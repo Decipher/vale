@@ -5,5 +5,7 @@ vale.settings:
 vale.canvas_settings:
   title: 'Canvas'
   route_name: vale.canvas_settings
+  # Drupal leaves the link out when the provider is not installed.
+  provider: canvas
   base_route: vale.settings
   weight: 10
