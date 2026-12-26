@@ -449,6 +449,18 @@ class ValeRunnerTest extends KernelTestBase {
   }
 
   /**
+   * Tests that nothing is linted as a file when a section has a condition.
+   */
+  public function testLintManyConditionalSection(): void {
+    file_put_contents($this->valeDirectory . '/.vale.ini', "\n[node.page.field_text.txt if 1 < 2]\nDemo.Very = NO\n", FILE_APPEND);
+    $this->runner()->lintMany([
+      'text' => ['text' => 'Very.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'callout' => ['text' => 'Really.', 'extension' => 'md', 'name' => 'node.page.field_callout'],
+    ]);
+    $this->assertSame(['node.page.field_text.txt', 'node.page.field_callout.md'], $this->valeRuns());
+  }
+
+  /**
    * Tests the results when Vale is not set up.
    */
   public function testUnavailable(): void {

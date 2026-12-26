@@ -681,7 +681,8 @@ class ValeEnvironment {
    * @return string[]|null
    *   The names of the sections in the site's configuration and in the
    *   configurations that packages installed. NULL when the site's
-   *   configuration cannot be read, or when one of them sets IgnoredPaths.
+   *   configuration cannot be read, or when one of them sets IgnoredPaths or
+   *   has a section with a condition.
    */
   protected function sections(): ?array {
     $config = $this->configPath();
@@ -695,7 +696,7 @@ class ValeEnvironment {
     $key = hash('sha256', implode("\0", array_map(static fn (string $file): string => $file . "\0" . file_get_contents($file), $files)));
     if (!array_key_exists($key, $this->sections)) {
       $sections = [];
-      $skips = FALSE;
+      $alone = FALSE;
       foreach ($files as $file) {
         // A byte order mark would hide a section on the first line.
         $ini = (string) preg_replace('/^\xEF\xBB\xBF/', '', (string) file_get_contents($file));
@@ -703,11 +704,14 @@ class ValeEnvironment {
         // name can have a set such as [ab] in it.
         preg_match_all('/^\s*\[(.*)\]/m', $ini, $matches);
         $sections = array_merge($sections, $matches[1]);
-        $skips = $skips || preg_match('/^\h*IgnoredPaths\h*[=:]\h*\S/m', $ini) === 1;
+        // A name such as [*.md if 1 < 2] has a condition after the glob.
+        $alone = $alone
+          || preg_match('/^\h*IgnoredPaths\h*[=:]\h*\S/m', $ini) === 1
+          || preg_grep('/\sif\s/', $matches[1]) !== [];
       }
       // These sections are not matched against a path.
       $sections = array_values(array_diff(array_unique($sections), ['DEFAULT', 'formats', 'asciidoctor']));
-      $this->sections = [$key => $skips ? NULL : $sections];
+      $this->sections = [$key => $alone ? NULL : $sections];
     }
     return $this->sections[$key];
   }

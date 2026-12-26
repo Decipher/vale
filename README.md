@@ -374,7 +374,8 @@ alone. A value that a `.vale.ini` section names by its whole name, such as
 `[node.page.body.html]`, is sent by itself, as Vale matches that section
 only against the bare name. A section that starts with `*`, such as
 `[*node.page.body.html]`, matches the files too, so its values join a run.
-With `IgnoredPaths` set, every value is sent by itself.
+With `IgnoredPaths` set, or a section with a condition, every value is sent
+by itself.
 
 **Q: How much does the result cache hold?**
 
