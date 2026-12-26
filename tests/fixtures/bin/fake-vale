@@ -22,7 +22,8 @@
  *
  * Each lint run appends the --path value to calls.log beside the styles
  * directory, so a test can count runs, and the path with the language it
- * was read in to langs.log. FAKE_VERSION sets the version it reports.
+ * was read in to langs.log. FAKE_VERSION sets the version it reports. It
+ * skips fenced code in Markdown.
  *
  * It reads Lang as Vale 3.27.0 does: the top-level key, unless a section
  * that matches the path sets its own. In French it also flags "très" as an
@@ -200,6 +201,10 @@ $rules = [
   'très' => ['Demo.Tres', 'error', "Avoid '%s'.", '', ''],
 ];
 $words = $language === 'fr' ? 'very|delve|really|très' : 'very|delve|really';
+if (str_ends_with($path, '.md')) {
+  // Vale skips a fenced code block.
+  $text = (string) preg_replace_callback('/^```.*?^```$/ms', static fn (array $block): string => str_repeat("\n", substr_count($block[0], "\n")), $text);
+}
 $alerts = [];
 $errors = FALSE;
 foreach (explode("\n", $text) as $index => $line) {

@@ -26,9 +26,9 @@ final class GuardedRequest {
   private array $inputs = [];
 
   /**
-   * The requests for a rewrite that the Vale guardrail made.
+   * The requests for a rewrite, and whether the Vale guardrail made each.
    *
-   * @var \WeakMap<\Drupal\ai\OperationType\InputInterface, true>|null
+   * @var \WeakMap<\Drupal\ai\OperationType\InputInterface, bool>|null
    */
   private ?\WeakMap $weakMap = NULL;
 
@@ -37,10 +37,12 @@ final class GuardedRequest {
    *
    * @param \Drupal\ai\OperationType\InputInterface $input
    *   The request.
+   * @param bool $own
+   *   Whether the Vale guardrail makes the request.
    */
-  public function rewrite(InputInterface $input): void {
+  public function rewrite(InputInterface $input, bool $own): void {
     $this->weakMap ??= new \WeakMap();
-    $this->weakMap[$input] = TRUE;
+    $this->weakMap[$input] = $own;
   }
 
   /**
@@ -51,6 +53,16 @@ final class GuardedRequest {
    */
   public function isRewrite(InputInterface $input): bool {
     return isset($this->weakMap[$input]);
+  }
+
+  /**
+   * Says whether the Vale guardrail asks for a rewrite with a request.
+   *
+   * @param \Drupal\ai\OperationType\InputInterface $input
+   *   The request.
+   */
+  public function isOwnRewrite(InputInterface $input): bool {
+    return $this->weakMap[$input] ?? FALSE;
   }
 
   /**
