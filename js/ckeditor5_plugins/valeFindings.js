@@ -276,11 +276,10 @@
     context(name) {
       const { editor } = this;
       const source = editor.sourceElement;
-      const found = this.found.get(name);
       // The sentence an action was last given. A rewrite of it must not go
       // over text the author has changed since.
       let given = null;
-      return {
+      const context = {
         field: {
           entity_type: this.value.entityType,
           bundle: this.value.bundle,
@@ -321,11 +320,14 @@
         },
         show: (html) => ValeText.htmlText(html).text,
         keep: (on) => {
-          if (this.card && found && this.card.alert === found.alert) {
+          // The answer to a request can come after its card has closed. It
+          // must not change the card that is open by then.
+          if (this.card && this.card.context === context) {
             this.card.keep(on);
           }
         },
       };
+      return context;
     }
 
     /**

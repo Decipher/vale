@@ -63,6 +63,8 @@
      */
     constructor(container) {
       this.alert = null;
+      // The context of the actions it shows.
+      this.context = null;
       this.timer = null;
       this.pop = document.createElement('div');
       this.pop.className = 'vale-card';
@@ -152,6 +154,7 @@
         return;
       }
       this.alert = alert;
+      this.context = context || null;
       this.kept = false;
       this.pop.replaceChildren();
       this.pop.className = `vale-card vale-card--${alert.level}`;
@@ -320,6 +323,7 @@
       this.cancelHide();
       this.pop.hidden = true;
       this.alert = null;
+      this.context = null;
       this.kept = false;
     }
 

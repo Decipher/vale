@@ -426,7 +426,57 @@ class RewriteSuggestionTest extends ValeFunctionalJavascriptTestBase {
     $this->assertNotNull($ask);
     $ask->click();
     $this->assertNotNull($session->waitForElementVisible('css', '.vale-card .vale-suggest__text'));
+    $this->assertStringEndsWith("The text:\nThis is very good now.", $this->prompts()[1]);
     $session->elementExists('css', '.vale-card .vale-suggest__use')->click();
+    $this->assertSame('<p>This is good now.</p>', $this->editor('return editor.getData();'));
+  }
+
+  /**
+   * Tests that an answer for a closed card leaves the next card alone.
+   */
+  public function testCardLateAnswer(): void {
+    $this->logIn();
+    $this->drupalGet('node/add/page');
+    $session = $this->assertSession();
+    $this->assertNotNull($session->waitForElement('css', '.form-item-field-rich-0-value .ck-editor__editable'));
+    // Each request for a rewrite waits until the test answers it.
+    $this->getSession()->executeScript(<<<'JS_WRAP'
+    window.valeHeld = [];
+    const real = window.fetch;
+    window.fetch = (url, options) => url === drupalSettings.vale.suggest
+      ? new Promise((resolve) => { window.valeHeld.push((body) => resolve(new Response(JSON.stringify(body)))); })
+      : real(url, options);
+    JS_WRAP);
+    $this->editor("editor.setData('<p>This is very good.</p>');");
+    $mark = $session->waitForElementVisible('css', '.ck-editor__editable .vale-mark--error');
+    $this->assertNotNull($mark);
+    $mark->mouseOver();
+    $ask = $session->waitForElementVisible('css', '.vale-card .vale-suggest__ask');
+    $this->assertNotNull($ask);
+    $ask->click();
+    $this->assertJsCondition('window.valeHeld.length === 1');
+
+    // The sentence changes, and the author asks again in the new card.
+    $this->editor("editor.model.change((writer) => writer.insertText(' now', editor.model.document.getRoot().getChild(0), 17));");
+    $this->assertTrue($session->waitForElementRemoved('css', '.vale-card:not([hidden])'));
+    $away = $session->elementExists('css', '.form-item-field-text-0-value');
+    $away->mouseOver();
+    $session->elementExists('css', '.ck-editor__editable .vale-mark--error')->mouseOver();
+    $ask = $session->waitForElementVisible('css', '.vale-card .vale-suggest__ask');
+    $this->assertNotNull($ask);
+    $ask->click();
+    $this->assertJsCondition('window.valeHeld.length === 2');
+
+    // The first answer comes. The card still waits for its own, so it stays
+    // open when the pointer leaves it.
+    $this->getSession()->executeScript("window.valeHeld[0]({ suggestion: null, message: 'Late.' });");
+    $away->mouseOver();
+    $this->getSession()->wait(600);
+    $this->assertTrue($session->elementExists('css', '.vale-card')->isVisible());
+    $this->getSession()->executeScript("window.valeHeld[1]({ suggestion: 'This is good now.', message: '' });");
+    $use = $session->waitForElementVisible('css', '.vale-card .vale-suggest__use');
+    $this->assertNotNull($use);
+    $use->click();
     $this->assertSame('<p>This is good now.</p>', $this->editor('return editor.getData();'));
   }
 
