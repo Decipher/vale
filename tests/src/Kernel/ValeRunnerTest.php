@@ -417,6 +417,38 @@ class ValeRunnerTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a section with a set in its name does not stop batches.
+   */
+  public function testLintManySectionWithSet(): void {
+    file_put_contents($this->valeDirectory . '/.vale.ini', "\n[*.field_[ab].txt]\nDemo.Very = NO\n", FILE_APPEND);
+    $this->runner()->lintMany([
+      'text' => ['text' => 'Very.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'callout' => ['text' => 'Really.', 'extension' => 'md', 'name' => 'node.page.field_callout'],
+    ]);
+    $this->assertSame(['node.page.field_text.txt node.page.field_callout.md'], $this->valeRuns());
+  }
+
+  /**
+   * Tests that nothing is linted as a file when Vale may skip files.
+   *
+   * Vale leaves a file it skips out of its output, as it does a file without
+   * alerts, but it never skips standard input.
+   */
+  public function testLintManyIgnoredPaths(): void {
+    $ini = (string) file_get_contents($this->valeDirectory . '/.vale.ini');
+    file_put_contents($this->valeDirectory . '/.vale.ini', "IgnoredPaths = **\n" . $ini);
+    $this->runner()->lintMany([
+      'text' => ['text' => 'Very.', 'extension' => 'txt', 'name' => 'node.page.field_text'],
+      'callout' => ['text' => 'Really.', 'extension' => 'md', 'name' => 'node.page.field_callout'],
+    ]);
+    $this->assertSame(['node.page.field_text.txt', 'node.page.field_callout.md'], $this->valeRuns());
+
+    // An empty list skips nothing.
+    file_put_contents($this->valeDirectory . '/.vale.ini', "IgnoredPaths =\n" . $ini);
+    $this->assertTrue($this->container->get('vale.environment')->readsPathAsName('/tmp/0/text.txt', 'text.txt'));
+  }
+
+  /**
    * Tests the results when Vale is not set up.
    */
   public function testUnavailable(): void {

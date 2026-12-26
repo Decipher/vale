@@ -114,7 +114,9 @@ class ValeEnvironment {
   /**
    * The sections Vale matches against a path, keyed by the files read.
    *
-   * @var array<string, string[]>
+   * NULL when Vale may skip a file it is given.
+   *
+   * @var array<string, string[]|null>
    */
   protected array $sections = [];
 
@@ -627,7 +629,9 @@ class ValeEnvironment {
    * "node.page.body.html", and a file by its whole path. A section such as
    * [*.md] matches both, but [node.page.body.html] matches only the name.
    * The sections of the site's configuration, and those that packages
-   * installed, must all match the file and the name alike.
+   * installed, must all match the file and the name alike. Vale also skips a
+   * file that IgnoredPaths matches, but never standard input, so with that
+   * set no file is read as its name.
    *
    * @param string $path
    *   The path of the file.
@@ -676,8 +680,8 @@ class ValeEnvironment {
    *
    * @return string[]|null
    *   The names of the sections in the site's configuration and in the
-   *   configurations that packages installed, or NULL when the site's
-   *   configuration cannot be read.
+   *   configurations that packages installed. NULL when the site's
+   *   configuration cannot be read, or when one of them sets IgnoredPaths.
    */
   protected function sections(): ?array {
     $config = $this->configPath();
@@ -689,16 +693,21 @@ class ValeEnvironment {
       array_push($files, ...(glob($styles . '/.vale-config/*.ini') ?: []));
     }
     $key = hash('sha256', implode("\0", array_map(static fn (string $file): string => $file . "\0" . file_get_contents($file), $files)));
-    if (!isset($this->sections[$key])) {
+    if (!array_key_exists($key, $this->sections)) {
       $sections = [];
+      $skips = FALSE;
       foreach ($files as $file) {
         // A byte order mark would hide a section on the first line.
         $ini = (string) preg_replace('/^\xEF\xBB\xBF/', '', (string) file_get_contents($file));
-        preg_match_all('/^\s*\[([^\]]*)\]/m', $ini, $matches);
+        // Like Vale, take the name up to the last bracket on the line, as a
+        // name can have a set such as [ab] in it.
+        preg_match_all('/^\s*\[(.*)\]/m', $ini, $matches);
         $sections = array_merge($sections, $matches[1]);
+        $skips = $skips || preg_match('/^\h*IgnoredPaths\h*[=:]\h*\S/m', $ini) === 1;
       }
       // These sections are not matched against a path.
-      $this->sections = [$key => array_values(array_diff(array_unique($sections), ['DEFAULT', 'formats', 'asciidoctor']))];
+      $sections = array_values(array_diff(array_unique($sections), ['DEFAULT', 'formats', 'asciidoctor']));
+      $this->sections = [$key => $skips ? NULL : $sections];
     }
     return $this->sections[$key];
   }
