@@ -80,6 +80,10 @@ final class InstallCommand extends Command {
       $this->writeError($input, $output, $e->getMessage());
       return self::FAILURE;
     }
+    // The site is not run from this directory, so a setting needs the whole
+    // path. A path given whole is kept, as it can go through a link that
+    // each release moves.
+    $binary = str_starts_with($binary, '/') ? $binary : (string) realpath($binary);
     $io = new SymfonyStyle($input, $output);
     $io->success(sprintf('Installed Vale at %s.', $binary));
     $used = $this->valeEnvironment->binary();
@@ -123,8 +127,16 @@ final class InstallCommand extends Command {
       return self::SUCCESS;
     }
     $io->success(sprintf("Installed Vale's browser build in %s.", $wasm));
-    if ($wasm !== DRUPAL_ROOT . '/' . ValeEnvironment::WASM_DIRECTORY) {
-      $io->writeln('Add this to settings.php:');
+    $used = $this->valeEnvironment->wasmDirectory();
+    if (!str_starts_with($used, '/') && !str_contains($used, '://')) {
+      $used = DRUPAL_ROOT . '/' . $used;
+    }
+    if ($used !== $wasm && (realpath($used) === FALSE || realpath($used) !== realpath($wasm))) {
+      $io->writeln(match (TRUE) {
+        Settings::get('vale_wasm') === NULL => 'Add this to settings.php:',
+        $wasm === DRUPAL_ROOT . '/' . ValeEnvironment::WASM_DIRECTORY => "\$settings['vale_wasm'] in settings.php does not name this directory. Remove it, or change it to:",
+        default => "\$settings['vale_wasm'] in settings.php does not name this directory. Change it to:",
+      });
       $io->writeln(OutputFormatter::escape(sprintf("  \$settings['vale_wasm'] = %s;", $this->setting($wasm, DRUPAL_ROOT, ''))));
     }
     return self::SUCCESS;

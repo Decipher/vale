@@ -604,6 +604,66 @@ class ValeCommandsTest extends KernelTestBase {
   }
 
   /**
+   * Tests installing the binary into a directory given from where it runs.
+   */
+  public function testInstallRelativeDirectory(): void {
+    $archive = $this->tarball(['vale' => "#!/bin/sh\necho 'vale version 9.9.9'\n"]);
+    $from = (string) getcwd();
+    chdir($this->valeDirectory);
+    try {
+      $tester = $this->runInstall(
+        ['--dir' => 'tools', '--vale-version' => '9.9.9', '--sha256' => hash('sha256', $archive), '--no-wasm' => TRUE],
+        new Response(200, [], $archive),
+      );
+    }
+    finally {
+      chdir($from);
+    }
+    $this->assertSame(0, $tester->getStatusCode());
+    // The site is not run from there, so the setting has the whole path.
+    $this->assertStringContainsString("\$settings['vale_binary'] = '" . $this->valeDirectory . "/tools/vale';", $tester->getDisplay());
+  }
+
+  /**
+   * Tests that a setting for another browser build is pointed out.
+   */
+  public function testInstallWasmSetting(): void {
+    $default = DRUPAL_ROOT . '/libraries/vale';
+    if (file_exists($default)) {
+      $this->markTestSkipped($default . ' is already there.');
+    }
+    $archive = $this->tarball(['vale' => "#!/bin/sh\necho 'vale version 9.9.9'\n"]);
+    $wasm = $this->tarball(['vale.wasm' => "\0asm", 'wasm_exec.js' => '// Go.']);
+    $install = fn (array $options): string => $this->runInstall(
+      $options + ['--dir' => $this->valeDirectory . '/bin', '--vale-version' => '9.9.9', '--sha256' => hash('sha256', $archive), '--wasm-sha256' => hash('sha256', $wasm)],
+      new Response(200, [], $archive),
+      new Response(200, [], $wasm),
+    )->getDisplay();
+    $wrong = "\$settings['vale_wasm'] in settings.php does not name this directory.";
+    try {
+      $this->setSetting('vale_wasm', $this->valeDirectory . '/old');
+      $display = $install([]);
+      $this->assertStringContainsString($wrong . ' Remove it, or change it to:', $display);
+      $this->assertStringContainsString("\$settings['vale_wasm'] = \$app_root . '/libraries/vale';", $display);
+      $display = $install(['--wasm-dir' => $this->valeDirectory . '/new']);
+      $this->assertStringContainsString($wrong . ' Change it to:', $display);
+
+      // One that names the directory is not, by any path.
+      mkdir($this->valeDirectory . '/other');
+      foreach (['/new', '/other/../new'] as $path) {
+        $this->setSetting('vale_wasm', $this->valeDirectory . $path);
+        $this->assertStringNotContainsString('vale_wasm', $install(['--wasm-dir' => $this->valeDirectory . '/new']));
+      }
+      $this->setSetting('vale_wasm', 'libraries/vale');
+      $this->assertStringNotContainsString('vale_wasm', $install([]));
+    }
+    finally {
+      $this->container->get('file_system')->deleteRecursive($default);
+      @rmdir(dirname($default));
+    }
+  }
+
+  /**
    * Tests vale:install for a version without a browser build, and failures.
    */
   public function testInstallWithoutWasm(): void {

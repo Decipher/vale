@@ -58,8 +58,9 @@ dictionaries of languages other than English, which come by language. Hidden
 files, and links that point out of `StylesPath`, are never served. Nothing
 else on the server is served, and the paths stay in `settings.php`.
 
-A `.vale.ini` found beside the web root is served too. If it is only for the
-command line, set `$settings['vale_config']` to `FALSE`.
+A `.vale.ini` found beside the web root is served too, with its styles. If
+it is only for the command line, set `$settings['vale_config']` to `FALSE`.
+Vale then checks nothing on the site, so leave `fail_closed` off.
 
 Each zip is cached until the styles change. Browsers get an `ETag`, so they
 download it again only when it changes. A zip asked for with the styles'
