@@ -195,10 +195,12 @@
       // What a screen reader was last told, and what it is told next.
       this.spoken = null;
       this.speaking = null;
-      // The actions of each row, by finding and sentence. A row made again
-      // for the same sentence keeps its actions, and a request they sent.
-      this.actions = new Map();
-      this.shown = new Map();
+      // The actions of each row, and the text they were made for. A row made
+      // again for the same sentence keeps its actions, and a request they
+      // sent.
+      this.actions = [];
+      this.shown = [];
+      this.shownText = '';
 
       this.box = make('div', 'vale-findings js-vale-findings');
       this.box.hidden = true;
@@ -564,18 +566,21 @@
         finding.end - from,
         sentence,
       ].join('\n');
-      // Two sentences can be the same, so they are told apart by their order.
-      let n = 0;
-      while (this.shown.has(`${n}\n${same}`)) {
-        n += 1;
-      }
-      const key = `${n}\n${same}`;
-      let kept = this.actions.get(key);
-      if (kept) {
+      // Two sentences can be the same, so they are told apart by their place.
+      const { start, end } = finding;
+      const n = this.actions.findIndex(
+        (item) => item.same === same && item.start === start,
+      );
+      let kept;
+      if (n >= 0) {
+        [kept] = this.actions.splice(n, 1);
         kept.ref.finding = finding;
       } else {
         const ref = { finding };
         kept = {
+          same,
+          start,
+          end,
           ref,
           elements: Drupal.vale.actionElements(
             finding.alert,
@@ -583,7 +588,7 @@
           ),
         };
       }
-      this.shown.set(key, kept);
+      this.shown.push(kept);
       return kept.elements;
     }
 
@@ -705,7 +710,7 @@
       if (total === 0) {
         this.summary.replaceChildren();
         this.items.replaceChildren();
-        this.actions = new Map();
+        this.actions = [];
         return;
       }
 
@@ -741,11 +746,13 @@
         ? active.dataset.valeFinding
         : null;
       // The actions each row is given, which are kept for the next time.
-      this.shown = new Map();
+      this.shown = [];
+      this.actions = ValeText.remap(this.actions, this.shownText, this.text);
       this.items.replaceChildren(
         ...ValeText.byLevel(this.findings).map((finding) => this.row(finding)),
       );
       this.actions = this.shown;
+      this.shownText = this.text;
       this.region.scrollTop = scrolled;
       // A kept action loses the focus when its row is made again.
       if (

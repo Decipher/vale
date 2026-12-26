@@ -347,17 +347,22 @@
      *   The mark's element.
      */
     open(mark) {
-      const found = this.found.get(mark.dataset.valeMarker);
+      const name = mark.dataset.valeMarker;
+      const found = this.found.get(name);
       if (found && this.card) {
+        const open = this.card.isOpen() && this.card.alert === found.alert;
         this.card.show(
           found.alert,
           mark.getBoundingClientRect(),
           // An action changes the text, which a read-only editor does not
           // allow.
-          this.editor.isReadOnly
-            ? undefined
-            : this.context(mark.dataset.valeMarker),
+          this.editor.isReadOnly ? undefined : this.context(name),
         );
+        // A card kept open for another finding is not replaced.
+        if (!open && this.card.alert === found.alert) {
+          const range = this.sentenceRange(name);
+          this.sentence = { name, html: range ? this.htmlOf(range) : null };
+        }
       }
     }
 
@@ -622,6 +627,15 @@
       }
       // The editor drops a mark itself when all its text is deleted.
       this.forget();
+      // A rewrite is of the whole sentence, so a card with actions closes
+      // when any of the sentence changes. It opens again for the new one.
+      if (this.card && this.card.hasActions()) {
+        const range = this.sentenceRange(this.sentence.name);
+        if (!range || this.htmlOf(range) !== this.sentence.html) {
+          this.byCaret = false;
+          this.card.hide();
+        }
+      }
     }
 
     /**

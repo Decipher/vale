@@ -396,6 +396,41 @@ class RewriteSuggestionTest extends ValeFunctionalJavascriptTestBase {
   }
 
   /**
+   * Tests that a card closes when its sentence changes outside its mark.
+   */
+  public function testCardClosesWithSentence(): void {
+    $this->logIn();
+    $this->drupalGet('node/add/page');
+    $session = $this->assertSession();
+    $this->assertNotNull($session->waitForElement('css', '.form-item-field-rich-0-value .ck-editor__editable'));
+    $this->editor("editor.setData('<p>This is very good.</p>');");
+    $mark = $session->waitForElementVisible('css', '.ck-editor__editable .vale-mark--error');
+    $this->assertNotNull($mark);
+    $this->script(['This is good.', 'This is good now.']);
+    $mark->mouseOver();
+    $ask = $session->waitForElementVisible('css', '.vale-card .vale-suggest__ask');
+    $this->assertNotNull($ask);
+    $ask->click();
+    $this->assertNotNull($session->waitForElementVisible('css', '.vale-card .vale-suggest__text'));
+
+    // The new word is not in the mark, so the mark stays.
+    $this->editor("editor.model.change((writer) => writer.insertText(' now', editor.model.document.getRoot().getChild(0), 17));");
+    $this->assertSame('<p>This is very good now.</p>', $this->editor('return editor.getData();'));
+    $session->elementExists('css', '.ck-editor__editable .vale-mark--error');
+    $this->assertTrue($session->waitForElementRemoved('css', '.vale-card:not([hidden])'));
+
+    // The card opens again for the sentence as it is now.
+    $session->elementExists('css', '.form-item-field-text-0-value')->mouseOver();
+    $session->elementExists('css', '.ck-editor__editable .vale-mark--error')->mouseOver();
+    $ask = $session->waitForElementVisible('css', '.vale-card .vale-suggest__ask');
+    $this->assertNotNull($ask);
+    $ask->click();
+    $this->assertNotNull($session->waitForElementVisible('css', '.vale-card .vale-suggest__text'));
+    $session->elementExists('css', '.vale-card .vale-suggest__use')->click();
+    $this->assertSame('<p>This is good now.</p>', $this->editor('return editor.getData();'));
+  }
+
+  /**
    * Tests that each of two identical sentences keeps its own rewrite.
    */
   public function testListIdenticalSentences(): void {
@@ -416,6 +451,30 @@ class RewriteSuggestionTest extends ValeFunctionalJavascriptTestBase {
     $this->assertJsCondition("document.querySelectorAll('$list tr.vale-findings__row').length === 3");
     $session->elementExists('css', $list . ' .vale-suggest__use:not([hidden])')->click();
     $this->assertSame("Really.\nThis is very good.\nThis is good.", $this->textValue());
+  }
+
+  /**
+   * Tests that a rewrite stays when an identical sentence before it changes.
+   */
+  public function testListIdenticalSentenceGone(): void {
+    $this->logIn();
+    $this->drupalGet('node/add/page');
+    $session = $this->assertSession();
+    $page = $this->getSession()->getPage();
+    $list = '.form-item-field-text-0-value + .vale-findings';
+    $page->fillField('field_text[0][value]', "This is very good.\nThis is very good.");
+    $this->assertNotNull($session->waitForElementVisible('css', $list . ' tr.vale-findings__row--error:nth-of-type(2) .vale-suggest__ask'));
+
+    $this->script(['This is good.']);
+    $page->findAll('css', $list . ' .vale-suggest__ask')[1]->click();
+    $this->assertNotNull($session->waitForElementVisible('css', $list . ' tr:nth-of-type(2) .vale-suggest__text'));
+    $field = "document.querySelector('[name=\"field_text[0][value]\"]')";
+    $this->getSession()->executeScript("$field.value = 'This is good.\\nThis is very good.'; $field.dispatchEvent(new Event('input', { bubbles: true }));");
+    $this->assertJsCondition("document.querySelectorAll('$list tr.vale-findings__row').length === 1");
+    $use = $session->elementExists('css', $list . ' .vale-suggest__use');
+    $this->assertTrue($use->isVisible());
+    $use->click();
+    $this->assertSame("This is good.\nThis is good.", $this->textValue());
   }
 
   /**
