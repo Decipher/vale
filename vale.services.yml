@@ -59,8 +59,8 @@ services:
     class: Drupal\vale\FieldLinter
     arguments:
       - '@vale.runner'
-      # The Canvas component tree reader is set by ValeServiceProvider.
-      - null
+      # ValeServiceProvider defines this only when Canvas is installed.
+      - '@?vale.component_tree_prose'
   Drupal\vale\FieldLinter: '@vale.field_linter'
   # The limits on checks run on request. The check endpoint and the
   # vale_tools tools share them.

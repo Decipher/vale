@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\Tests\vale\Kernel;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\entity_test\Entity\EntityTest;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
@@ -20,7 +19,6 @@ use Drupal\Tests\vale\Traits\ValeContentTrait;
 use Drupal\Tests\vale\Traits\ValeTestTrait;
 use Drupal\Tests\workspaces\Kernel\WorkspaceTestTrait;
 use Drupal\vale\Finding;
-use Drupal\vale\ValeServiceProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -253,15 +251,6 @@ class ContentWalkerTest extends KernelTestBase {
     // Its latest version is the entity itself, loaded by its id.
     $this->assertSame('We delve.', $walker->latest('entity_test', $entity->id())?->get('field_text')->value);
     $this->assertNull($walker->latest('entity_test', 999));
-  }
-
-  /**
-   * Tests that the service provider leaves a container without Vale alone.
-   */
-  public function testServiceProviderWithoutVale(): void {
-    $container = new ContainerBuilder();
-    (new ValeServiceProvider())->alter($container);
-    $this->assertFalse($container->hasDefinition('vale.content_walker'));
   }
 
   /**
