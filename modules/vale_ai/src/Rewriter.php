@@ -87,9 +87,34 @@ class Rewriter {
    */
   public static function withoutFence(string $answer): string {
     $answer = trim($answer);
-    // A line in the answer that closes the fence means the last line closes
-    // another one.
-    return preg_match('/^(`{3,}|~{3,})[^\n]*\n((?:(?!\1).*\n)*)\1$/', $answer, $matches) ? trim($matches[2]) : $answer;
+    // A fence closes at the first line that holds only a fence of its kind,
+    // at least as long, after no more than three spaces. When that is not
+    // the last line, the last line closes another one.
+    $closing = ' {0,3}\1\2*[ \t\r]*';
+    $fence = '/^((`|~)\2{2,}+)(?:(?<=~)[^\n]*|[^`\n]*)\n((?:(?!' . $closing . '\n).*\n)*+)' . $closing . '$/';
+    return preg_match($fence, $answer, $matches) ? trim($matches[3]) : $answer;
+  }
+
+  /**
+   * Takes the tags and comments out of HTML.
+   *
+   * ValeText.withoutTags() in js/vale-text.js does the same to a rewrite
+   * before it goes into HTML source.
+   *
+   * @param string $html
+   *   The HTML.
+   *
+   * @return string
+   *   The text, with its character references as they were.
+   */
+  public static function withoutTags(string $html): string {
+    $tags = '~<!--.*?(?:-->|\z)|<[/!?]?[a-z](?:[^>"\']|"[^"]*(?:"|\z)|\'[^\']*(?:\'|\z))*+(?:>|\z)~is';
+    // What is left around a tag can be a tag too.
+    do {
+      $before = $html;
+      $html = (string) preg_replace($tags, '', $html);
+    } while ($html !== $before);
+    return $html;
   }
 
   /**
@@ -280,6 +305,16 @@ class Rewriter {
       }
       catch (RewriteException $e) {
         return new RewriteResult($best['text'], $best['alerts'], $e);
+      }
+      // A text with no tags needs none, and the editing form takes them out
+      // of a rewrite for HTML source. So Vale checks it without them, as it
+      // skips what is in some tags. The guardrail's text is a whole answer,
+      // which can need them.
+      if (!$guardrail && in_array($markup, ['html', 'htm'], TRUE) && self::withoutTags($text) === $text) {
+        $rewritten = trim(self::withoutTags($rewritten));
+        if ($rewritten === '') {
+          return new RewriteResult($best['text'], $best['alerts'], new RewriteException(RewriteException::EMPTY));
+        }
       }
       $found = $check($rewritten);
       if ($found === NULL) {

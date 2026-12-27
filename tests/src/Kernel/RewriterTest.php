@@ -146,20 +146,42 @@ class RewriterTest extends KernelTestBase {
    * A code fence that a model puts around its whole answer is left out.
    */
   public function testFence(): void {
-    foreach (["```\nGood.\n```", "```markdown\nGood.\n```\n", "~~~~ md\r\nGood.\r\n~~~~"] as $answer) {
+    foreach (["```\nGood.\n```", "```markdown\nGood.\n```\n", "~~~~ md\r\nGood.\r\n~~~~", "```\nGood.\n````", "```\nGood.\n  ```"] as $answer) {
       $this->script([$answer]);
       $this->assertSame('Good.', $this->rewriter()->rewrite('Very.', $this->alerts('very'), 'md'));
     }
     $this->script(["```\n\n```"]);
     $this->assertSame(RewriteException::EMPTY, $this->failure(fn (): string => $this->rewriter()->rewrite('Very.', $this->alerts('very'), 'md'))->reason);
     // One inside the answer stays, and so do two that start and end it.
-    foreach (["Good.\n```\na\n```", "```\na\n```\nGood.\n```\nb\n```"] as $answer) {
+    foreach (["Good.\n```\na\n```", "```\na\n```\nGood.\n```\nb\n```", "```\na\n  ```\nGood.\n  ```\nb\n```", "```\na\n~~~"] as $answer) {
       $this->script([$answer]);
       $this->assertSame($answer, $this->rewriter()->rewrite('Very.', $this->alerts('very'), 'md'));
     }
+    // A line with a word after the fence closes nothing, so it is content.
+    $this->script(["```\nGood.\n```js\na\n```"]);
+    $this->assertSame("Good.\n```js\na", $this->rewriter()->rewrite('Very.', $this->alerts('very'), 'md'));
     // So does one that the text has.
     $this->script(["```\ngood\n```"]);
     $this->assertSame("```\ngood\n```", $this->rewriter()->rewrite("```\nvery\n```", $this->alerts('very'), 'md'));
+  }
+
+  /**
+   * Tags are taken out of HTML the way the editing form takes them out.
+   *
+   * The cases are those of withoutTags() in tests/js/vale-text.test.js.
+   */
+  public function testWithoutTags(): void {
+    foreach ([
+      'This is good.' => 'This is good.',
+      '<p>This is <em>good</em>.</p>' => 'This is good.',
+      'This is good.</div><!-- a > b -->' => 'This is good.',
+      'This <a title="0 > 1">is</a> good.' => 'This is good.',
+      'This is <<b>p>good.' => 'This is good.',
+      'This is good.<p title="' => 'This is good.',
+      'Is 0 < 1 &amp; 2 > 1?' => 'Is 0 < 1 &amp; 2 > 1?',
+    ] as $html => $expected) {
+      $this->assertSame($expected, Rewriter::withoutTags($html));
+    }
   }
 
   /**

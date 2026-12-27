@@ -205,6 +205,10 @@ if (str_ends_with($path, '.md')) {
   // Vale skips a fenced code block.
   $text = (string) preg_replace_callback('/^```.*?^```$/ms', static fn (array $block): string => str_repeat("\n", substr_count($block[0], "\n")), $text);
 }
+elseif (str_ends_with($path, '.html')) {
+  // Vale skips inline code. The columns of the rest stay the same.
+  $text = (string) preg_replace_callback('#<code>.*?</code>#s', static fn (array $code): string => (string) preg_replace('/[^\n]/u', ' ', $code[0]), $text);
+}
 $alerts = [];
 $errors = FALSE;
 foreach (explode("\n", $text) as $index => $line) {

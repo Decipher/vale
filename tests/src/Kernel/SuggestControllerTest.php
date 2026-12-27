@@ -187,6 +187,13 @@ class SuggestControllerTest extends KernelTestBase implements LoggerInterface {
     $this->assertStringNotContainsString('example.com', $response['suggestion']);
     $this->config('ai.settings')->set('allowed_hosts_rewrite_links', FALSE)->save();
 
+    // A sentence with no tags gets none, and Vale checks it without them. It
+    // skips what is in a code tag, so it would pass the first answer here.
+    [, $response] = $this->suggest($this->body('It is very good.'), ['<code>It is very good.</code>', 'It is <em>good</em>.']);
+    $this->assertSame(['suggestion' => 'It is good.', 'alerts' => []], $response);
+    [, $response] = $this->suggest($this->body('It is very good.'), ['<br>']);
+    $this->assertNull($response['suggestion']);
+
     // The best of two rewrites is given, with the alerts left in it. They
     // have the shape the check endpoint gives, without the sentence.
     [$status, $response] = $this->suggest($this->body('It is very, very good. We delve.'), ['It is very good. We delve.', 'It is good. We delve.']);
