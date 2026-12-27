@@ -284,6 +284,14 @@ class RewriterTest extends KernelTestBase {
     $this->assertCount(2, $this->prompts());
     $this->assertStringContainsString("The text:\nIt is very good.", $this->prompts()[1]);
 
+    // The text decides whether a rewrite keeps its tags, not the rewrite that
+    // was sent back.
+    foreach (['<p>It is very, very good.</p>' => '<p>It is good.</p>', $text => 'It is good.'] as $html => $expected) {
+      $this->script(['It is very good.', '<p>It is good.</p>']);
+      $this->assertSame($expected, $this->rewriter()->improve($html, $first, 'html', $this->check())->text);
+      $this->assertCount(2, $this->prompts());
+    }
+
     // No rewrite is better, so the text is as it was.
     $this->script([$text, $text]);
     $result = $this->rewriter()->improve($text, $first, 'txt', $this->check());

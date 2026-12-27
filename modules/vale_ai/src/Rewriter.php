@@ -176,15 +176,16 @@ class Rewriter {
    *   Whether the Vale guardrail asks for the rewrite. It then lets the
    *   answer through, as it checks each rewrite itself. Any other rewrite
    *   it still stops when it is set to stop.
+   * @param bool $plain
+   *   Whether to take the tags out of the answer, before any check reads it.
    *
    * @return string
-   *   The rewritten text. It has no tags when the text is HTML with none,
-   *   unless the guardrail asks for it.
+   *   The rewritten text.
    *
    * @throws \Drupal\vale_ai\RewriteException
    *   When no model gave a rewrite.
    */
-  public function rewrite(string $text, array $alerts, string $markup, array $tags = ['vale_rewrite'], ?array $hosts = NULL, string $guidance = '', bool $guardrail = FALSE): string {
+  public function rewrite(string $text, array $alerts, string $markup, array $tags = ['vale_rewrite'], ?array $hosts = NULL, string $guidance = '', bool $guardrail = FALSE, bool $plain = FALSE): string {
     $default = $this->model();
     if ($default === NULL) {
       throw new RewriteException(RewriteException::NO_MODEL);
@@ -200,11 +201,6 @@ class Rewriter {
       "The text:\n" . $text,
     ]));
     $input = new ChatInput([new ChatMessage('user', $prompt)]);
-    // A text with no tags needs none, and the editing form takes them out of
-    // a rewrite for HTML source. So Vale checks it without them, as it skips
-    // what is in some tags. The guardrail's text is a whole answer, which can
-    // need them.
-    $plain = !$guardrail && in_array($markup, ['html', 'htm'], TRUE) && self::withoutTags($text) === $text;
     $this->guardedRequest->rewrite($input, $guardrail, $plain);
     if ($hosts !== NULL) {
       // The list takes the place of the one in the settings for this
@@ -315,12 +311,17 @@ class Rewriter {
    *   when it did.
    */
   public function improve(string $text, array $alerts, string $markup, callable $check, array $tags = ['vale_rewrite'], ?array $hosts = NULL, string $guidance = '', bool $guardrail = FALSE): RewriteResult {
+    // A text with no tags needs none, and the editing form takes them out of
+    // a rewrite for HTML source. So Vale checks it without them, as it skips
+    // what is in some tags. The guardrail's text is a whole answer, which can
+    // need them.
+    $plain = !$guardrail && in_array($markup, ['html', 'htm'], TRUE) && self::withoutTags($text) === $text;
     // The best text so far is the one with the fewest alerts.
     $best = ['text' => $text, 'alerts' => $alerts];
     $current = $best;
     for ($attempt = 0; $attempt < self::ATTEMPTS && $best['alerts'] !== []; $attempt++) {
       try {
-        $rewritten = $this->rewrite($current['text'], $current['alerts'], $markup, $tags, $hosts, $guidance, $guardrail);
+        $rewritten = $this->rewrite($current['text'], $current['alerts'], $markup, $tags, $hosts, $guidance, $guardrail, $plain);
       }
       catch (RewriteException $e) {
         return new RewriteResult($best['text'], $best['alerts'], $e);
