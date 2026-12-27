@@ -80,13 +80,15 @@ class SettingsFormTest extends KernelTestBase {
   }
 
   /**
-   * Tests that the form names the settings that settings.php sets.
+   * Tests that only core's message names the settings that settings.php sets.
    */
   public function testOverridden(): void {
     $GLOBALS['config']['vale.settings']['timeout'] = 42;
     $this->container->get('config.factory')->reset('vale.settings');
     $form = $this->container->get('form_builder')->getForm(SettingsForm::class);
-    $this->assertStringContainsString('timeout', (string) $form['overridden']['#message_list']['warning'][0]);
+    $links = $form['config_override_status_messages']['message']['#message_list']['status'][0]['#links'];
+    $this->assertSame(['Time limit for one Vale run'], array_map(static fn (array $link): string => (string) $link['title'], $links));
+    $this->assertArrayNotHasKey('overridden', $form);
     // The form still edits the stored value.
     $this->assertSame(10, $form['limits']['timeout']['#default_value']);
   }

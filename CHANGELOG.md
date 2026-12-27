@@ -45,6 +45,8 @@ and this project adheres to
   and later, the text editor plugin takes CKEditor 5's classes from
   `window.CKEDITOR`, not from `CKEditor5.dll()`, which Drupal 12 deprecates and
   Drupal 13 removes.
+- The settings form no longer adds its own warning about settings that
+  `settings.php` sets. Drupal core already shows one, with links to them.
 
 ## Unreleased
 

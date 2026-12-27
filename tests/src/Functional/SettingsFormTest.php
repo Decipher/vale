@@ -135,7 +135,7 @@ class SettingsFormTest extends BrowserTestBase {
   }
 
   /**
-   * Tests that the form names the settings that settings.php sets.
+   * Tests that only core's message names the settings that settings.php sets.
    */
   public function testOverridden(): void {
     $settings['config']['vale.settings']['timeout'] = (object) ['value' => 42, 'required' => TRUE];
@@ -144,7 +144,10 @@ class SettingsFormTest extends BrowserTestBase {
 
     $this->drupalLogin($this->asAccount($this->drupalCreateUser(['administer vale'])));
     $this->drupalGet('admin/config/content/vale');
-    $this->assertSession()->pageTextContains('These settings are set in settings.php, which wins over this form: timeout, fail_closed.');
+    $this->assertSession()->pageTextContainsOnce('These values are overridden.');
+    $this->assertSession()->linkExists('Time limit for one Vale run');
+    $this->assertSession()->linkExists('Refuse a save when Vale cannot check its text');
+    $this->assertSession()->pageTextNotContains('These settings are set in settings.php');
     // The form still edits the stored value.
     $this->assertSession()->fieldValueEquals('timeout', '10');
   }
