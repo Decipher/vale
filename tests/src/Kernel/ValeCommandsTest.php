@@ -622,8 +622,10 @@ class ValeCommandsTest extends KernelTestBase {
     try {
       // The site is not run from there, so the setting has the whole path. A
       // link in it is kept, as each release can move it. Going up from a link
-      // leads to where the link points, so that is kept too.
-      foreach (['tools' => 'tools', './tools' => 'tools', 'current' => 'current', 'deep/../bin' => 'deep/../bin'] as $directory => $path) {
+      // leads to where the link points, so that is kept too, even when it
+      // leads to the same place today.
+      $up = '../' . basename($this->valeDirectory);
+      foreach (['tools' => 'tools', './tools' => 'tools', "$up/tools" => 'tools', 'current' => 'current', 'deep/../bin' => 'deep/../bin', 'current/../bin' => 'current/../bin'] as $directory => $path) {
         $this->assertStringContainsString("\$settings['vale_binary'] = '" . $this->valeDirectory . "/$path/vale';", $install($directory));
       }
     }
@@ -682,12 +684,16 @@ class ValeCommandsTest extends KernelTestBase {
     $this->setSetting('vale_wasm', 'libraries/vale');
     $this->assertStringNotContainsString('vale_wasm', $install([]));
 
-    // One that names it by a path outside the web root is, as browsers cannot
-    // load the build from there.
+    // One that names it by a path that does not start with the web root is, as
+    // the site makes no URL from it.
+    $this->setSetting('vale_wasm', $site . '/./web/libraries/other');
+    $display = $install(['--wasm-dir' => 'libraries/other']);
+    $this->assertStringContainsString("\$settings['vale_wasm'] = \$app_root . '/libraries/other';", $display);
+    $this->assertStringContainsString('Browsers cannot load it from there', $install(['--wasm-dir' => $site . '/./web/libraries/other']));
     symlink($this->valeDirectory . '/new', $site . '/web/libraries/custom');
     $this->setSetting('vale_wasm', $this->valeDirectory . '/new');
     $display = $install(['--wasm-dir' => 'libraries/custom']);
-    $this->assertStringContainsString("\$settings['vale_wasm'] in settings.php names this directory by a path outside the web root, which browsers cannot load. Change it to:", $display);
+    $this->assertStringContainsString("\$settings['vale_wasm'] in settings.php names this directory by a path browsers cannot load it from. Change it to:", $display);
     $this->assertStringContainsString("\$settings['vale_wasm'] = \$app_root . '/libraries/custom';", $display);
     symlink('custom', $site . '/web/libraries/alias');
     $this->setSetting('vale_wasm', 'libraries/alias');

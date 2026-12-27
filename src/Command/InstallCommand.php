@@ -86,9 +86,9 @@ final class InstallCommand extends Command {
     // path. Links in it are kept, as each release can move them.
     $working = getcwd();
     if ($working !== FALSE && !str_starts_with($binary, '/') && StreamWrapperManager::getScheme($binary) === FALSE) {
-      $whole = Path::makeAbsolute($binary, $working);
-      // Going up from a link leads elsewhere once the ".." is taken out.
-      $binary = $this->samePath($whole, $binary) ? $whole : $working . '/' . $binary;
+      // Going up from a named directory is kept as it is, since that can be a
+      // link. Going up from the working directory is not.
+      $binary = preg_match('#^(?:\.\.?/+)*+.+/\.\./#', $binary) ? $working . '/' . $binary : Path::makeAbsolute($binary, $working);
     }
     $io = new SymfonyStyle($input, $output);
     $io->success(sprintf('Installed Vale at %s.', $binary));
@@ -133,7 +133,7 @@ final class InstallCommand extends Command {
     }
     $io->success(sprintf("Installed Vale's browser build in %s.", $wasm));
     if (!$this->isServed($wasm)) {
-      $io->warning('Browsers cannot load it from there. Give --wasm-dir a directory under the web root.');
+      $io->warning('Browsers cannot load it from there. Give --wasm-dir a path from the web root, such as libraries/vale.');
       return self::SUCCESS;
     }
     $used = $this->valeEnvironment->inWebRoot($this->valeEnvironment->wasmDirectory());
@@ -141,7 +141,7 @@ final class InstallCommand extends Command {
     if (!$same || !$this->isServed($used)) {
       $io->writeln(match (TRUE) {
         Settings::get('vale_wasm') === NULL => 'Add this to settings.php:',
-        $same => "\$settings['vale_wasm'] in settings.php names this directory by a path outside the web root, which browsers cannot load. Change it to:",
+        $same => "\$settings['vale_wasm'] in settings.php names this directory by a path browsers cannot load it from. Change it to:",
         $wasm === $wasmDefault => "\$settings['vale_wasm'] in settings.php does not name this directory. Remove it, or change it to:",
         default => "\$settings['vale_wasm'] in settings.php does not name this directory. Change it to:",
       });
@@ -153,8 +153,8 @@ final class InstallCommand extends Command {
   /**
    * Says whether browsers can load a file by its path.
    *
-   * A link does not count: a path outside the web root has no URL, even when
-   * a link under the web root leads to the same directory.
+   * The site makes a URL only from a path that starts with the web root as
+   * Drupal gives it, so another path to the same directory does not count.
    *
    * @param string $directory
    *   The whole path or stream URI of the directory that holds the file.
@@ -163,8 +163,9 @@ final class InstallCommand extends Command {
    *   TRUE when the path is under the web root, or is a stream URI.
    */
   private function isServed(string $directory): bool {
+    $root = $this->valeEnvironment->inWebRoot('');
     return StreamWrapperManager::getScheme($directory) !== FALSE
-      || str_starts_with(Path::canonicalize($directory) . '/', Path::canonicalize($this->valeEnvironment->inWebRoot('')) . '/');
+      || (str_starts_with($directory, $root) && str_starts_with(Path::canonicalize($directory) . '/', Path::canonicalize($root) . '/'));
   }
 
   /**
