@@ -103,12 +103,11 @@ class FieldsFormTest extends KernelTestBase {
    *
    * @param array<string, string[]> $checked
    *   The checked field IDs, keyed by entity type.
-   * @param string[]|null $shown
-   *   The field IDs the page showed. Leave out for the fields of a page built
-   *   now.
+   * @param array<string, mixed>|null $page
+   *   The form the page showed. Leave out for a page opened now.
    */
-  protected function submit(array $checked, ?array $shown = NULL): void {
-    $shown ??= explode(' ', $this->form()['shown']['#default_value']);
+  protected function submit(array $checked, ?array $page = NULL): void {
+    $page ??= $this->form();
     $tables = [];
     foreach ($checked as $entity_type => $ids) {
       $tables[$entity_type] = ['table' => array_combine($ids, $ids)];
@@ -119,7 +118,8 @@ class FieldsFormTest extends KernelTestBase {
       'form_token' => $this->container->get('csrf_token')->get('form_token_placeholder_' . Crypt::hashBase64('vale_fields')),
       'op' => 'Save configuration',
       'fields' => $tables,
-      'shown' => implode(' ', $shown),
+      'shown' => $page['shown']['#default_value'],
+      'checked' => $page['checked']['#default_value'],
     ])->disableRedirect();
     $this->container->get('form_builder')->buildForm(FieldsForm::class, $form_state);
     $this->assertTrue($form_state->isExecuted());
@@ -218,8 +218,8 @@ class FieldsFormTest extends KernelTestBase {
    * Tests that a field added after the page opened is left alone.
    */
   public function testFieldAddedSincePageOpened(): void {
-    $shown = explode(' ', $this->form()['shown']['#default_value']);
-    $this->assertSame(['node.article.field_text', 'node.page.field_text', 'taxonomy_term.tags.field_note'], $shown);
+    $page = $this->form();
+    $this->assertSame('node.article.field_text node.page.field_text taxonomy_term.tags.field_note', $page['shown']['#default_value']);
 
     // Another user adds a checked field while the page is open.
     FieldStorageConfig::create(['field_name' => 'field_summary', 'entity_type' => 'node', 'type' => 'string_long'])->save();
@@ -229,10 +229,28 @@ class FieldsFormTest extends KernelTestBase {
 
     // The page sends no box for it, but it stays checked. A shown field the
     // page sends no box for is still turned off.
-    $this->submit(['node' => ['node.page.field_text']], $shown);
+    $this->submit(['node' => ['node.page.field_text']], $page);
     $this->assertSame(['enabled' => TRUE], $this->settings('node.page.field_summary'));
     $this->assertSame(['enabled' => TRUE], $this->settings('node.page.field_text'));
     $this->assertFalse($this->settings('node.article.field_text')['enabled']);
+  }
+
+  /**
+   * Tests that a field changed after the page opened is left alone.
+   */
+  public function testFieldChangedSincePageOpened(): void {
+    $page = $this->form();
+    // Another user turns one field on and the other off while it is open.
+    $this->submit(['node' => ['node.page.field_text']]);
+
+    // The page is saved with its boxes as they were.
+    $this->submit(['node' => ['node.article.field_text']], $page);
+    $this->assertTrue($this->settings('node.page.field_text')['enabled']);
+    $this->assertFalse($this->settings('node.article.field_text')['enabled']);
+
+    // A box the user did change is saved.
+    $this->submit(['node' => []], $this->form());
+    $this->assertFalse($this->settings('node.page.field_text')['enabled']);
   }
 
   /**

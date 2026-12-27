@@ -30,7 +30,7 @@ starts closed when there is more than one, and its title counts the fields
 that are checked. Rows are sorted by bundle.
 
 Check a field to check it with Vale, and clear it to stop. Saving sets
-**Check with Vale** on each field that changed. It is the same setting as on
+**Check with Vale** on each field you changed. It is the same setting as on
 the field's edit form, so nothing new is stored. The field's other settings,
 such as its minimum level, rules and profile, are kept. The **Edit** link
 opens the field's edit form to change them.

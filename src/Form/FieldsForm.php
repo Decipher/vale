@@ -74,6 +74,7 @@ final class FieldsForm extends FormBase {
     $form['intro'] = [
       '#markup' => '<p>' . $this->t('Check a field to check its text with Vale whenever content is saved. A field keeps its other settings, such as its minimum level and rules. Edit the field to change them.') . '</p>',
     ];
+    $all_checked = [];
     foreach ($groups as $entity_type_id => $fields) {
       $bundles = $this->entityTypeBundleInfo->getBundleInfo($entity_type_id);
       $options = [];
@@ -97,6 +98,7 @@ final class FieldsForm extends FormBase {
           $checked[$id] = $id;
         }
       }
+      $all_checked = [...$all_checked, ...array_keys($checked)];
       $form['fields'][$entity_type_id] = [
         '#type' => 'details',
         '#title' => $this->t('@type: @fields, @checked checked', [
@@ -122,10 +124,15 @@ final class FieldsForm extends FormBase {
     }
     // The form is built again on submit, so a field added since the page
     // opened would be in the list. The page sends the fields it shows, and
-    // only those are saved.
+    // only those are saved. It also sends which ones it showed as checked, to
+    // tell a box the user changed from a field changed elsewhere since.
     $form['shown'] = [
       '#type' => 'hidden',
       '#default_value' => implode(' ', array_merge(...array_values(array_map(array_keys(...), $groups)))),
+    ];
+    $form['checked'] = [
+      '#type' => 'hidden',
+      '#default_value' => implode(' ', $all_checked),
     ];
     $form['actions'] = ['#type' => 'actions'];
     $form['actions']['submit'] = [
@@ -141,6 +148,7 @@ final class FieldsForm extends FormBase {
    */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     $shown = explode(' ', (string) $form_state->getValue('shown'));
+    $checked = explode(' ', (string) $form_state->getValue('checked'));
     foreach ($this->fields() as $entity_type_id => $fields) {
       $values = $form_state->getValue(['fields', $entity_type_id, 'table']);
       foreach (array_intersect_key($fields, array_flip($shown)) as $id => $field) {
@@ -149,8 +157,9 @@ final class FieldsForm extends FormBase {
           continue;
         }
         $enabled = is_array($values) && !empty($values[$id]);
-        // Only the changed fields are saved, and only their switch is set.
-        if ($enabled !== FieldSettings::forField($field)->enabled) {
+        // Only the fields the user changed are saved, and only their switch is
+        // set.
+        if ($enabled !== in_array($id, $checked, TRUE) && $enabled !== FieldSettings::forField($field)->enabled) {
           $field->setThirdPartySetting('vale', 'enabled', $enabled)->save();
         }
       }
