@@ -156,3 +156,119 @@ test('htmlText() keeps the offset in the HTML of each character', () => {
   assert.equal(text, 'a b');
   assert.deepEqual(at, [0, 1, 5]);
 });
+
+test('sentenceOf() gives the sentence around a span', () => {
+  const sentence = (text, start, end) => {
+    const [from, to] = ValeText.sentenceOf(text, start, end);
+    return text.slice(from, to);
+  };
+  const text = 'It is fine. It is very good! Is it? Yes.';
+  const at = text.indexOf('very');
+  assert.equal(sentence(text, at, at + 4), 'It is very good!');
+  assert.deepEqual(ValeText.sentenceOf(text, at, at + 4), [12, 28]);
+  // The first and the last sentence end at the ends of the text.
+  assert.equal(sentence(text, 0, 2), 'It is fine.');
+  assert.equal(sentence(text, text.length - 4, text.length), 'Yes.');
+  // A full stop with no white space after it ends no sentence.
+  assert.equal(
+    sentence('See example.com now. Go.', 4, 11),
+    'See example.com now.',
+  );
+  assert.equal(
+    sentence('Version 1.2 is very good', 15, 19),
+    'Version 1.2 is very good',
+  );
+});
+
+test('sentenceOf() never leaves the line of the span', () => {
+  const text = 'One line\nIt is very good\nLast line. More.';
+  const at = text.indexOf('very');
+  assert.deepEqual(ValeText.sentenceOf(text, at, at + 4), [9, 24]);
+  // The white space around a sentence is left out.
+  const padded = 'Fine.   It is very good.  \nNext.';
+  const [from, to] = ValeText.sentenceOf(padded, 14, 18);
+  assert.equal(padded.slice(from, to), 'It is very good.');
+  // A span past the end of the text is read as the end of the text.
+  assert.deepEqual(ValeText.sentenceOf('Short.', 20, 30), [0, 6]);
+  assert.deepEqual(ValeText.sentenceOf('', 0, 0), [0, 0]);
+});
+
+test('rewritableSentenceOf() gives no sentence with a tag in HTML', () => {
+  const at = (text) => [text.indexOf('very'), text.indexOf('very') + 4];
+  // The sentence would start in an attribute, or end after a closing tag.
+  [
+    '<p title="Info. More">This is very good.</p>',
+    '<p>Fine. This is very good.</p>',
+  ].forEach((text) => {
+    assert.equal(ValeText.rewritableSentenceOf(text, ...at(text), true), null);
+    // Plain text is never markup.
+    assert.deepEqual(
+      ValeText.rewritableSentenceOf(text, ...at(text), false),
+      ValeText.sentenceOf(text, ...at(text)),
+    );
+  });
+  // A sentence in the middle of an attribute has no "<" or ">" of its own.
+  const inside = '<p title="Info. A very good one. More.">Text.</p>';
+  assert.equal(
+    ValeText.rewritableSentenceOf(inside, ...at(inside), true),
+    null,
+  );
+  // Nor does a ">" in a quoted attribute end the tag.
+  ['"', "'"].forEach((quote) => {
+    const quoted = `<p title=${quote}Info > 0. A very good one. More.${quote}>Text.</p>`;
+    assert.equal(
+      ValeText.rewritableSentenceOf(quoted, ...at(quoted), true),
+      null,
+    );
+  });
+  // A "<" in a quoted attribute, or before a space, opens no tag.
+  [
+    '<p title="0 < 1">\nThis is very good.</p>',
+    '0 < 1.\nThis is very good.\n',
+  ].forEach((open) => {
+    const text = open.replace('.</p>', '.\n</p>');
+    const [from, to] = ValeText.rewritableSentenceOf(text, ...at(text), true);
+    assert.equal(text.slice(from, to), 'This is very good.');
+  });
+  // A sentence with no tag in HTML is given.
+  const text = '<p>Fine.\nThis is very good. Next.</p>';
+  const [from, to] = ValeText.rewritableSentenceOf(text, ...at(text), true);
+  assert.equal(text.slice(from, to), 'This is very good.');
+});
+
+test('withoutTags() takes the tags and comments out of HTML source', () => {
+  [
+    ['This is good.', 'This is good.'],
+    ['<p>This is <em>good</em>.</p>', 'This is good.'],
+    ['This is good.</div><!-- a > b -->', 'This is good.'],
+    ['This <a title="0 > 1">is</a> good.', 'This is good.'],
+    // What is left when a tag is taken out can be a tag.
+    ['This is <<b>p>good.', 'This is good.'],
+    // A tag that is not closed would take in the text after it.
+    ['This is good.<p title="', 'This is good.'],
+    // The rest stays as it is written.
+    ['Is 0 < 1 &amp; 2 > 1?', 'Is 0 < 1 &amp; 2 > 1?'],
+  ].forEach(([html, expected]) => {
+    assert.equal(ValeText.withoutTags(html), expected);
+  });
+});
+
+test('sentenceOf() follows the rule of SentenceContext on the server', () => {
+  // The cases of tests/src/Unit/SentenceContextTest.php that are one line
+  // with no markup, each with the word that is marked.
+  [
+    ['One. Two very good. Three.', 'very', 'Two very good.'],
+    ['Very good. Next.', 'Very', 'Very good.'],
+    ['Fine. It is very good', 'very', 'It is very good'],
+    ['Caf\u00e9. Na\u00efve and very.', 'very', 'Na\u00efve and very.'],
+    [
+      'See vale.sh for very good docs.',
+      'very',
+      'See vale.sh for very good docs.',
+    ],
+  ].forEach(([text, word, expected]) => {
+    const at = text.indexOf(word);
+    const [from, to] = ValeText.sentenceOf(text, at, at + word.length);
+    assert.equal(text.slice(from, to), expected);
+  });
+});

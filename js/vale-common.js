@@ -32,6 +32,19 @@
   }
 
   /**
+   * Tells whether Vale reads a value with an extension as HTML.
+   *
+   * @param {string} extension
+   *   The extension.
+   *
+   * @return {boolean}
+   *   TRUE for "html" and "htm", as in ValeRunner.
+   */
+  function isHtml(extension) {
+    return extension === 'html' || extension === 'htm';
+  }
+
+  /**
    * Makes a section of the configuration match as it does on the server.
    *
    * The browser build reads a value as "input." and its name, and the name
@@ -107,6 +120,9 @@
       );
     },
 
+    // Tells whether Vale reads a value with an extension as HTML.
+    isHtml,
+
     /**
      * Gives the name a value is linted under, with its extension.
      *
@@ -142,7 +158,7 @@
      *   The text to lint.
      */
     input(text, extension) {
-      return extension === 'html' || extension === 'htm'
+      return isHtml(extension)
         ? `<html><body>\n${text}\n</body></html>\n`
         : text;
     },
@@ -165,7 +181,7 @@
      *   The alerts, in the shape meta.vale gives them.
      */
     alerts(items, text, extension, field, context) {
-      const html = extension === 'html' || extension === 'htm';
+      const html = isHtml(extension);
       const lines = text.split(/\r\n|\r|\n/).length;
       const disabled = field.disabledRules || [];
       const levels = field.levelOverrides || {};

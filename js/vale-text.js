@@ -6,7 +6,8 @@
  * positions.ts and lib/text/remap.ts of the Vale browser extension,
  * https://github.com/vale-cli/vale-web, at commit
  * 4a0732a0cc8044e996936b638896b8261d9e6579. Changed to plain JavaScript.
- * htmlText() and align() are this module's own.
+ * sentenceOf(), rewritableSentenceOf(), withoutTags(), htmlText() and
+ * align() are this module's own.
  *
  * MIT License
  *
@@ -35,6 +36,10 @@
 
 ((global) => {
   const wordChar = /[\p{L}\p{N}_'\u2019-]/u;
+  // A ">" in quotes does not end a tag. A tag or comment that is not closed
+  // goes on to the end of the text.
+  const tags =
+    /<!--[^]*?(?:-->|$)|<[/!?]?[a-z](?:[^>"']|"[^"]*(?:"|$)|'[^']*(?:'|$))*(?:>|$)/gi;
   const reference = /^&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]*);/i;
 
   /**
@@ -364,6 +369,99 @@
         return null;
       }
       return [base + start, base + end];
+    },
+
+    /**
+     * Gives the sentence around a span of a text.
+     *
+     * The rule is that of SentenceContext on the server: a sentence ends at
+     * ".", "!" or "?" followed by white space, and never crosses a line.
+     *
+     * @param {string} text
+     *   The text.
+     * @param {number} start
+     *   The start of the span.
+     * @param {number} end
+     *   The end of the span, excluded.
+     *
+     * @return {Array<number>}
+     *   The start and end of the sentence, with the end excluded and the
+     *   white space around it left out.
+     */
+    sentenceOf(text, start, end) {
+      const ends = (index) =>
+        /[.!?]/.test(text[index] || '') && /\s/.test(text[index + 1] || '');
+      let from = Math.max(0, Math.min(text.length, start));
+      let to = Math.max(from, Math.min(text.length, end));
+      while (from > 0 && text[from - 1] !== '\n' && !ends(from - 1)) {
+        from -= 1;
+      }
+      while (to < text.length && text[to] !== '\n' && !ends(to - 1)) {
+        to += 1;
+      }
+      while (from < to && /\s/.test(text[from])) {
+        from += 1;
+      }
+      while (to > from && /\s/.test(text[to - 1])) {
+        to -= 1;
+      }
+      return [from, to];
+    },
+
+    /**
+     * Gives the sentence around a span, when a rewrite can replace it.
+     *
+     * The sentence is found by its full stops, not by the markup. So in
+     * HTML source a sentence with a tag can start or end inside one, and a
+     * rewrite of it would break the markup. Such a sentence is not given.
+     *
+     * @param {string} text
+     *   The text.
+     * @param {number} start
+     *   The start of the span.
+     * @param {number} end
+     *   The end of the span, excluded.
+     * @param {boolean} html
+     *   Whether the text is HTML source.
+     *
+     * @return {Array<number>|null}
+     *   The start and end of the sentence, as sentenceOf() gives them, or
+     *   NULL when a rewrite cannot replace it.
+     */
+    rewritableSentenceOf(text, start, end, html) {
+      const [from, to] = this.sentenceOf(text, start, end);
+      if (!html) {
+        return [from, to];
+      }
+      if (/[<>]/.test(text.slice(from, to))) {
+        return null;
+      }
+      // A sentence in the middle of an attribute has no "<" or ">" of its
+      // own, but it is inside a tag.
+      const inTag = Array.from(text.matchAll(tags)).some(
+        (tag) => tag.index < from && from < tag.index + tag[0].length,
+      );
+      return inTag ? null : [from, to];
+    },
+
+    /**
+     * Takes the tags and comments out of HTML source.
+     *
+     * @param {string} html
+     *   The HTML source.
+     *
+     * @return {string}
+     *   The text, with its character references as they were.
+     */
+    withoutTags(html) {
+      let before;
+      let text = html;
+      // What is left around a tag can be a tag too.
+      do {
+        before = text;
+        text = text.replace(tags, '');
+      } while (text !== before);
+      return text;
     },
 
     /**

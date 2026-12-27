@@ -9,8 +9,11 @@ use Drupal\ai\OperationType\Chat\ChatInput;
 use Drupal\ai\OperationType\Chat\ChatMessage;
 use Drupal\ai\OperationType\Chat\ChatOutput;
 use Drupal\ai_test\Plugin\AiProvider\EchoProvider;
+use Drupal\Core\Database\Connection;
+use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\Core\State\StateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\vale\CheckLimiter;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -18,6 +21,10 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  *
  * The texts are in the "vale_ai_test.answers" state, and each prompt is
  * added to "vale_ai_test.prompts". The text "FAIL" makes the request fail.
+ * A text that starts with "BUSY:" takes every slot for running Vale, as
+ * other requests would while the model answers, and is answered without
+ * those five characters. The slots stay taken until a test lets go of them
+ * with ScriptedProvider::$slots->releaseAll().
  */
 #[AiProvider(
   id: 'vale_scripted',
@@ -31,11 +38,22 @@ class ScriptedProvider extends EchoProvider {
   protected StateInterface $state;
 
   /**
+   * The database, where the slots are locked.
+   */
+  protected Connection $database;
+
+  /**
+   * The lock backend that holds the slots a "BUSY:" answer took.
+   */
+  public static ?DatabaseLockBackend $slots = NULL;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->state = $container->get('state');
+    $instance->database = $container->get('database');
     return $instance;
   }
 
@@ -61,6 +79,15 @@ class ScriptedProvider extends EchoProvider {
     $this->state->set('vale_ai_test.answers', $answers);
     if ($answer === 'FAIL') {
       throw new \RuntimeException('No credit.');
+    }
+    if (str_starts_with($answer, 'BUSY:')) {
+      $answer = substr($answer, 5);
+      self::$slots ??= new DatabaseLockBackend($this->database);
+      for ($i = 0; $i < CheckLimiter::SLOTS; $i++) {
+        if (!self::$slots->acquire('vale.check.' . $i)) {
+          throw new \LogicException('Another request holds a Vale slot.');
+        }
+      }
     }
     return new ChatOutput(new ChatMessage('assistant', $answer), [], []);
   }

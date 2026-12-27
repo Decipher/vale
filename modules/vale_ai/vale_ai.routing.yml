@@ -1,0 +1,12 @@
+# Gives an AI rewrite of a sentence with a Vale finding. It needs the check
+# endpoint's permission too, as it checks text with the site's styles.
+vale_ai.suggest:
+  path: '/vale/suggest'
+  defaults:
+    _controller: '\Drupal\vale_ai\Controller\SuggestController::suggest'
+  methods: [POST]
+  requirements:
+    _permission: 'use vale check,use vale ai rewrites'
+    _csrf_request_header_token: 'TRUE'
+  options:
+    no_cache: TRUE

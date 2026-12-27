@@ -1,0 +1,36 @@
+/**
+ * @file
+ * The "Suggest a rewrite" action of a Vale finding.
+ */
+
+.vale-suggest {
+  margin-block-start: 0.5rem;
+}
+
+.vale-suggest[hidden],
+.vale-suggest [hidden] {
+  display: none;
+}
+
+.vale-suggest__status {
+  margin-block-start: 0.375rem;
+}
+
+/* The rewrite, set apart from the words around it as a quote is. */
+.vale-suggest__text {
+  margin-block: 0.25rem 0.5rem;
+  padding-inline-start: 0.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-inline-start: 3px solid currentColor;
+}
+
+.vale-suggest__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.vale-suggest .button {
+  margin: 0;
+}

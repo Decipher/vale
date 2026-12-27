@@ -103,3 +103,10 @@ test('the browser files use no lookbehind', () => {
       assert.doesNotMatch(source, /\(\?<[=!]/, file);
     });
 });
+
+test('isHtml() tells the extensions Vale reads as HTML', () => {
+  assert.equal(ValeCommon.isHtml('html'), true);
+  assert.equal(ValeCommon.isHtml('htm'), true);
+  assert.equal(ValeCommon.isHtml('md'), false);
+  assert.equal(ValeCommon.isHtml('txt'), false);
+});

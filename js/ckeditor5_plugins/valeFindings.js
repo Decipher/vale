@@ -3,7 +3,9 @@
  * A CKEditor 5 plugin that marks each finding in the text while it is typed.
  *
  * Hovering a mark, or moving the caret into one, shows the rule, the message
- * and the rule's link. The toolbar button hides the marks. The plugin works
+ * and the rule's link in a card. When another module adds actions to the
+ * card, Ctrl+. moves the focus from the editor to them, or Cmd+. on macOS,
+ * and Escape moves it back. The toolbar button hides the marks. The plugin works
  * only in a field Vale checks, whose form display shows findings: the field's
  * text area then has a data-vale-findings attribute.
  *
@@ -180,8 +182,152 @@
         };
         root.addEventListener('mouseover', this.onOver);
         root.addEventListener('mouseout', this.onOut);
+        // Escape in the card gives the focus back to the text.
+        this.card.back = () => editor.editing.view.focus();
+        this.card.home = root;
         this.lint();
       });
+      // The keyboard's way to the card's buttons. The card is not in the
+      // tab order of the text, so a key moves the focus to it.
+      this.listenTo(editor.editing.view.document, 'keydown', (event, data) => {
+        const key = data.domEvent;
+        if (
+          key &&
+          key.key === '.' &&
+          (key.ctrlKey || key.metaKey) &&
+          !key.altKey &&
+          this.card &&
+          this.card.hasActions() &&
+          this.card.focus()
+        ) {
+          data.preventDefault();
+          event.stop();
+        }
+      });
+    }
+
+    /**
+     * Gives the range of the sentence a mark is in.
+     *
+     * The rule is that of ValeText.sentenceOf(), and the sentence never
+     * leaves the mark's block.
+     *
+     * @param {string} name
+     *   The marker's name.
+     *
+     * @return {module:engine/model/range~Range|null}
+     *   The range, or NULL when the mark is gone.
+     */
+    sentenceRange(name) {
+      const { model } = this.editor;
+      const marker = model.markers.get(name);
+      if (!marker) {
+        return null;
+      }
+      const range = marker.getRange();
+      const block = range.start.parent;
+      if (range.root.rootName === '$graveyard' || !block.is('element')) {
+        return null;
+      }
+      // One character for each offset in the block. A line break ends a
+      // sentence, and any other object in the text does not.
+      let text = '';
+      Array.from(block.getChildren()).forEach((child) => {
+        if (child.is('$text')) {
+          text += child.data;
+        } else {
+          text += child.is('element', 'softBreak') ? '\n' : '\ufffc';
+        }
+      });
+      const end =
+        range.end.parent === block ? range.end.offset : block.maxOffset;
+      const [from, to] = ValeText.sentenceOf(text, range.start.offset, end);
+      return model.createRange(
+        model.createPositionAt(block, from),
+        model.createPositionAt(block, to),
+      );
+    }
+
+    /**
+     * Gives the HTML of a range, as the editor's data holds it.
+     *
+     * @param {module:engine/model/range~Range} range
+     *   The range.
+     *
+     * @return {string}
+     *   The HTML, with its inline formatting such as links and bold.
+     */
+    htmlOf(range) {
+      const { model, data } = this.editor;
+      return data.stringify(
+        model.getSelectedContent(model.createSelection(range)),
+      );
+    }
+
+    /**
+     * Gives what an action needs to work on a mark's finding.
+     *
+     * @param {string} name
+     *   The marker's name.
+     *
+     * @return {object}
+     *   The context, as Drupal.vale.actions describes it.
+     */
+    context(name) {
+      const { editor } = this;
+      const source = editor.sourceElement;
+      // The sentence an action was last given. A rewrite of it must not go
+      // over text the author has changed since.
+      let given = null;
+      const context = {
+        field: {
+          entity_type: this.value.entityType,
+          bundle: this.value.bundle,
+          field: this.value.field,
+          id: this.value.entityId === undefined ? null : this.value.entityId,
+          format:
+            source.getAttribute('data-editor-active-text-format') ||
+            ValeText.formatOf(source),
+          langcode: this.value.langcode || null,
+        },
+        sentence: () => {
+          const range = this.sentenceRange(name);
+          given = range ? this.htmlOf(range) : null;
+          return given || '';
+        },
+        replace: (html) => {
+          const range = this.sentenceRange(name);
+          if (
+            editor.isReadOnly ||
+            !range ||
+            given === null ||
+            this.htmlOf(range) !== given
+          ) {
+            return false;
+          }
+          // The block is the context, so the rewrite is read as text in it
+          // and keeps its inline formatting. One change is one undo step.
+          const fragment = editor.data.parse(html, range.start.parent);
+          if (fragment.childCount === 0) {
+            return false;
+          }
+          editor.model.change(() => {
+            editor.model.insertContent(fragment, range);
+          });
+          // The mark goes with the text, and its card with it.
+          editor.editing.view.focus();
+          return true;
+        },
+        show: (html) => ValeText.htmlText(html).text,
+        keep: (on) => {
+          // The answer to a request can come after its card has closed. It
+          // must not change the card that is open by then.
+          if (this.card && this.card.context === context) {
+            this.card.keep(on);
+          }
+        },
+      };
+      return context;
     }
 
     /**
@@ -203,9 +349,22 @@
      *   The mark's element.
      */
     open(mark) {
-      const found = this.found.get(mark.dataset.valeMarker);
+      const name = mark.dataset.valeMarker;
+      const found = this.found.get(name);
       if (found && this.card) {
-        this.card.show(found.alert, mark.getBoundingClientRect());
+        const open = this.card.isOpen() && this.card.alert === found.alert;
+        this.card.show(
+          found.alert,
+          mark.getBoundingClientRect(),
+          // An action changes the text, which a read-only editor does not
+          // allow.
+          this.editor.isReadOnly ? undefined : this.context(name),
+        );
+        // A card kept open for another finding is not replaced.
+        if (!open && this.card.alert === found.alert) {
+          const range = this.sentenceRange(name);
+          this.sentence = { name, html: range ? this.htmlOf(range) : null };
+        }
       }
     }
 
@@ -235,17 +394,24 @@
         const found = this.found.get(marker.name);
         if (found && this.told !== marker.name) {
           this.told = marker.name;
+          const told = Drupal.t('Vale @level: @message', {
+            '@level': found.alert.level,
+            '@message': found.alert.message,
+          });
+          // The keys are told only when the card has something to move to.
           Drupal.announce(
-            Drupal.t('Vale @level: @message', {
-              '@level': found.alert.level,
-              '@message': found.alert.message,
-            }),
+            this.card.hasActions()
+              ? `${told} ${Drupal.t(
+                  'Press Control or Command and full stop to move to the actions for this finding.',
+                )}`
+              : told,
           );
         }
       } else if (this.byCaret) {
         this.byCaret = false;
         this.told = null;
-        this.card.hide();
+        // A card the author is using stays open.
+        this.card.leave();
       }
     }
 
@@ -347,7 +513,7 @@
       };
 
       this.draws += 1;
-      const old = this.markers();
+      const old = new Set(this.markers());
       const added = [];
       alerts.forEach((alert, n) => {
         const source = ValeText.offsetsOf(html, alert.line, [
@@ -380,9 +546,26 @@
         ) {
           return;
         }
+        const range = model.createRange(start, end);
+        // A finding that is still there keeps its mark, so its card stays
+        // open and a rewrite it asked for can still be used.
+        const same = Array.from(old).find((name) => {
+          const known = this.found.get(name);
+          return (
+            known &&
+            ['rule', 'level', 'message', 'link'].every(
+              (key) => known.alert[key] === alert[key],
+            ) &&
+            model.markers.get(name).getRange().isEqual(range)
+          );
+        });
+        if (same) {
+          old.delete(same);
+          return;
+        }
         const name = `vale:${this.draws}:${n}`;
         this.found.set(name, { alert, text: marked });
-        added.push({ name, range: model.createRange(start, end) });
+        added.push({ name, range });
       });
 
       model.change((writer) => {
@@ -446,6 +629,15 @@
       }
       // The editor drops a mark itself when all its text is deleted.
       this.forget();
+      // A rewrite is of the whole sentence, so a card with actions closes
+      // when any of the sentence changes. It opens again for the new one.
+      if (this.card && this.card.hasActions()) {
+        const range = this.sentenceRange(this.sentence.name);
+        if (!range || this.htmlOf(range) !== this.sentence.html) {
+          this.byCaret = false;
+          this.card.hide();
+        }
+      }
     }
 
     /**
