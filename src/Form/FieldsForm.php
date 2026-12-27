@@ -74,6 +74,7 @@ final class FieldsForm extends FormBase {
     $form['intro'] = [
       '#markup' => '<p>' . $this->t('Check a field to check its text with Vale whenever content is saved. A field keeps its other settings, such as its minimum level and rules. Edit the field to change them.') . '</p>',
     ];
+    $all_shown = [];
     $all_checked = [];
     foreach ($groups as $entity_type_id => $fields) {
       $bundles = $this->entityTypeBundleInfo->getBundleInfo($entity_type_id);
@@ -91,7 +92,10 @@ final class FieldsForm extends FormBase {
             'data' => ['#type' => 'link', '#title' => $this->t('Edit'), '#url' => $field->toUrl($edit)],
           ] : '',
         ];
-        if (!$editable) {
+        if ($editable) {
+          $all_shown[] = $id;
+        }
+        else {
           $options[$id]['#disabled'] = TRUE;
         }
         if (FieldSettings::forField($field)->enabled) {
@@ -123,12 +127,13 @@ final class FieldsForm extends FormBase {
       ];
     }
     // The form is built again on submit, so a field added since the page
-    // opened would be in the list. The page sends the fields it shows, and
-    // only those are saved. It also sends which ones it showed as checked, to
-    // tell a box the user changed from a field changed elsewhere since.
+    // opened would be in the list. The page sends the fields it lets the
+    // user change, and only those are saved. It also sends which ones it
+    // showed as checked, to tell a box the user changed from a field changed
+    // elsewhere since.
     $form['shown'] = [
       '#type' => 'hidden',
-      '#default_value' => implode(' ', array_merge(...array_values(array_map(array_keys(...), $groups)))),
+      '#default_value' => implode(' ', $all_shown),
     ];
     $form['checked'] = [
       '#type' => 'hidden',

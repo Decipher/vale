@@ -219,7 +219,7 @@ class FieldsFormTest extends KernelTestBase {
    */
   public function testFieldAddedSincePageOpened(): void {
     $page = $this->form();
-    $this->assertSame('node.article.field_text node.page.field_text taxonomy_term.tags.field_note', $page['shown']['#default_value']);
+    $this->assertSame('node.article.field_text node.page.field_text', $page['shown']['#default_value']);
 
     // Another user adds a checked field while the page is open.
     FieldStorageConfig::create(['field_name' => 'field_summary', 'entity_type' => 'node', 'type' => 'string_long'])->save();
@@ -251,6 +251,20 @@ class FieldsFormTest extends KernelTestBase {
     // A box the user did change is saved.
     $this->submit(['node' => []], $this->form());
     $this->assertFalse($this->settings('node.page.field_text')['enabled']);
+  }
+
+  /**
+   * Tests a field the user could not edit when the page opened.
+   */
+  public function testAccessGainedSincePageOpened(): void {
+    $this->setUpCurrentUser([], ['administer vale']);
+    $page = $this->form();
+    $this->assertTrue($page['fields']['node']['table']['#options']['node.article.field_text']['#disabled']);
+
+    // The page sends no box for a disabled row, so the field is left alone.
+    $this->setUpCurrentUser([], ['administer vale', 'administer node fields']);
+    $this->submit([], $page);
+    $this->assertTrue($this->settings('node.article.field_text')['enabled']);
   }
 
   /**
