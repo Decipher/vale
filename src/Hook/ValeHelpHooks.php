@@ -41,7 +41,7 @@ class ValeHelpHooks {
     $output .= '<dt>' . $this->t('Changing the site settings') . '</dt>';
     $output .= '<dd>' . $this->t('Choose when a save is refused, and set the limits, at <em>Configuration &gt; Content authoring &gt; Vale</em>.') . '</dd>';
     $output .= '<dt>' . $this->t('Setting up Vale') . '</dt>';
-    $output .= '<dd>' . $this->t('Set the Vale binary and its configuration file in <code>settings.php</code>. The status report says whether Vale can run.') . '</dd>';
+    $output .= '<dd>' . $this->t('Put the Vale binary at <code>bin/vale</code> and its configuration at <code>.vale.ini</code> beside the web root, or name them in <code>settings.php</code>. The status report says whether Vale can run.') . '</dd>';
     return $output . '</dl>';
   }
 

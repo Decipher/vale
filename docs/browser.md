@@ -12,7 +12,7 @@ binary's version. That is Vale compiled to WebAssembly: `vale.wasm` and the
 `wasm_exec.js` that loads it. They go in `libraries/vale` under your web
 root, where the site finds them with no setting. They are checked against
 the release's checksums file. `--wasm-dir` puts them somewhere
-else, `--wasm-sha256` checks them against a hash you trust, and
+else under it, `--wasm-sha256` checks them against a hash you trust, and
 `--no-wasm` installs the binary only. Older Vale versions have no browser
 build, so only the binary is installed. Deploy `libraries/vale` with your
 site, as you do the binary.
@@ -57,6 +57,11 @@ in the browser build's filesystem. The styles zip leaves out
 dictionaries of languages other than English, which come by language. Hidden
 files, and links that point out of `StylesPath`, are never served. Nothing
 else on the server is served, and the paths stay in `settings.php`.
+
+A `.vale.ini` found beside the web root is served too, with its styles, by
+every site that shares the web root. If it is only for the command line, set
+`$settings['vale_config']` to `FALSE`. Vale then checks nothing on the site,
+so leave `fail_closed` off.
 
 Each zip is cached until the styles change. Browsers get an `ETag`, so they
 download it again only when it changes. A zip asked for with the styles'

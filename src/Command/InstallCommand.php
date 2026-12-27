@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\vale\Command;
 
+use Drupal\Core\Site\Settings;
+use Drupal\Core\StreamWrapper\StreamWrapperManager;
 use Drupal\vale\ValeEnvironment;
 use Drupal\vale\ValeInstaller;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -13,6 +15,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Filesystem\Path;
 
 /**
  * Downloads Vale, checks its checksum and installs it.
@@ -30,9 +33,12 @@ final class InstallCommand extends Command {
    *
    * @param \Drupal\vale\ValeInstaller $valeInstaller
    *   The Vale installer.
+   * @param \Drupal\vale\ValeEnvironment $valeEnvironment
+   *   The Vale environment.
    */
   public function __construct(
     private readonly ValeInstaller $valeInstaller,
+    private readonly ValeEnvironment $valeEnvironment,
   ) {
     parent::__construct();
   }
@@ -60,12 +66,14 @@ final class InstallCommand extends Command {
     $directory = $input->getOption('dir');
     $version = $input->getOption('vale-version');
     $sha256 = $input->getOption('sha256');
+    // The site looks for the binary there when no setting names it.
+    $default = $this->valeEnvironment->besideWebRoot(ValeEnvironment::BINARY_PATH);
     try {
       // The browser build is installed at the binary's version, so the
       // latest release is found once, for both.
       $version = is_string($version) ? $version : $this->valeInstaller->latestVersion();
       $binary = $this->valeInstaller->install(
-        is_string($directory) ? $directory : dirname(DRUPAL_ROOT) . '/bin',
+        is_string($directory) ? $directory : dirname($default),
         $version,
         is_string($sha256) ? $sha256 : NULL,
       );
@@ -74,22 +82,43 @@ final class InstallCommand extends Command {
       $this->writeError($input, $output, $e->getMessage());
       return self::FAILURE;
     }
+    // The site is not run from this directory, so a setting needs the whole
+    // path. Links in it are kept, as each release can move them.
+    $working = getcwd();
+    if ($working !== FALSE && !str_starts_with($binary, '/') && StreamWrapperManager::getScheme($binary) === FALSE) {
+      // Going up from a named directory is kept as it is, since that can be a
+      // link. Going up from the working directory is not.
+      $binary = preg_match('#^(?:\.\.?/+)*+.+/\.\./#', $binary) ? $working . '/' . $binary : Path::makeAbsolute($binary, $working);
+    }
     $io = new SymfonyStyle($input, $output);
     $io->success(sprintf('Installed Vale at %s.', $binary));
-    $io->writeln('Add this to settings.php, with the path to your .vale.ini:');
-    $io->writeln(OutputFormatter::escape(sprintf("  \$settings['vale_binary'] = %s;", $this->setting($binary, dirname(DRUPAL_ROOT)))));
-    $io->writeln("  \$settings['vale_config'] = \$app_root . '/../.vale.ini';");
+    $used = $this->valeEnvironment->binary();
+    if ($used === NULL || !$this->samePath($used, $binary)) {
+      // A setting that is set stops the search beside the web root.
+      $io->writeln(match (TRUE) {
+        Settings::get('vale_binary') === NULL => 'Add this to settings.php:',
+        $binary === $default => "\$settings['vale_binary'] in settings.php does not name this binary. Remove it, or change it to:",
+        default => "\$settings['vale_binary'] in settings.php does not name this binary. Change it to:",
+      });
+      $io->writeln(OutputFormatter::escape(sprintf("  \$settings['vale_binary'] = %s;", $this->setting($binary, dirname(DRUPAL_ROOT)))));
+    }
+    if ($this->valeEnvironment->configPath() === NULL) {
+      // A setting that is set stops the search beside the web root.
+      $hint = Settings::get('vale_config') === NULL
+        ? "Add a .vale.ini at %s, or set \$settings['vale_config'] in settings.php."
+        : "\$settings['vale_config'] in settings.php does not name a file Vale can read. Correct it, or remove it and add a .vale.ini at %s.";
+      $io->writeln(OutputFormatter::escape(sprintf($hint, $this->valeEnvironment->besideWebRoot(ValeEnvironment::CONFIG_PATH))));
+    }
     if ($input->getOption('no-wasm')) {
       return self::SUCCESS;
     }
 
+    // The site looks for the browser build there when no setting names it.
+    $wasmDefault = $this->valeEnvironment->inWebRoot(ValeEnvironment::WASM_DIRECTORY);
     $wasm = $input->getOption('wasm-dir');
-    $wasm = is_string($wasm) ? rtrim($wasm, '/') : DRUPAL_ROOT . '/' . ValeEnvironment::WASM_DIRECTORY;
     // The site reads a relative vale_wasm from the web root, so a relative
     // directory is taken from there too, wherever the command is run.
-    if (!str_starts_with($wasm, '/') && !str_contains($wasm, '://')) {
-      $wasm = DRUPAL_ROOT . '/' . $wasm;
-    }
+    $wasm = is_string($wasm) ? $this->valeEnvironment->inWebRoot(rtrim($wasm, '/')) : $wasmDefault;
     $wasmSha256 = $input->getOption('wasm-sha256');
     try {
       $installed = $this->valeInstaller->installWasm($wasm, $version, is_string($wasmSha256) ? $wasmSha256 : NULL);
@@ -103,11 +132,55 @@ final class InstallCommand extends Command {
       return self::SUCCESS;
     }
     $io->success(sprintf("Installed Vale's browser build in %s.", $wasm));
-    if ($wasm !== DRUPAL_ROOT . '/' . ValeEnvironment::WASM_DIRECTORY) {
-      $io->writeln('Add this to settings.php:');
-      $io->writeln(OutputFormatter::escape(sprintf("  \$settings['vale_wasm'] = %s;", $this->setting($wasm, DRUPAL_ROOT, ''))));
+    if (!$this->isServed($wasm)) {
+      $io->warning('Browsers cannot load it from there. Give --wasm-dir a path from the web root, such as libraries/vale.');
+      return self::SUCCESS;
+    }
+    $used = $this->valeEnvironment->inWebRoot($this->valeEnvironment->wasmDirectory());
+    $same = $this->samePath($used, $wasm);
+    if (!$same || !$this->isServed($used)) {
+      $io->writeln(match (TRUE) {
+        Settings::get('vale_wasm') === NULL => 'Add this to settings.php:',
+        $same => "\$settings['vale_wasm'] in settings.php names this directory by a path browsers cannot load it from. Change it to:",
+        $wasm === $wasmDefault => "\$settings['vale_wasm'] in settings.php does not name this directory. Remove it, or change it to:",
+        default => "\$settings['vale_wasm'] in settings.php does not name this directory. Change it to:",
+      });
+      $io->writeln(OutputFormatter::escape(sprintf("  \$settings['vale_wasm'] = %s;", $this->setting($wasm, rtrim($this->valeEnvironment->inWebRoot(''), '/'), ''))));
     }
     return self::SUCCESS;
+  }
+
+  /**
+   * Says whether browsers can load a file by its path.
+   *
+   * The site makes a URL only from a path that starts with the web root as
+   * Drupal gives it, so another path to the same directory does not count.
+   *
+   * @param string $directory
+   *   The whole path or stream URI of the directory that holds the file.
+   *
+   * @return bool
+   *   TRUE when the path is under the web root, or is a stream URI.
+   */
+  private function isServed(string $directory): bool {
+    $root = $this->valeEnvironment->inWebRoot('');
+    return StreamWrapperManager::getScheme($directory) !== FALSE
+      || (str_starts_with($directory, $root) && str_starts_with(Path::canonicalize($directory) . '/', Path::canonicalize($root) . '/'));
+  }
+
+  /**
+   * Says whether two paths lead to the same place.
+   *
+   * @param string $first
+   *   A path or stream URI.
+   * @param string $second
+   *   Another.
+   *
+   * @return bool
+   *   TRUE when they do. A stream URI is only the same as itself.
+   */
+  private function samePath(string $first, string $second): bool {
+    return $first === $second || (realpath($first) !== FALSE && realpath($first) === realpath($second));
   }
 
   /**
