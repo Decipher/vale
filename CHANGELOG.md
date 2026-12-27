@@ -46,7 +46,8 @@ and this project adheres to
   `window.CKEDITOR`, not from `CKEditor5.dll()`, which Drupal 12 deprecates and
   Drupal 13 removes.
 - The settings form no longer adds its own warning about settings that
-  `settings.php` sets. Drupal core already shows one, with links to them.
+  `settings.php` sets. Drupal core already shows one for those on the form, with
+  links to them.
 
 ## Unreleased
 

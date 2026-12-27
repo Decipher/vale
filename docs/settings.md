@@ -8,7 +8,7 @@ permission.
 
 `settings.php` can set them too, such as
 `$config['vale.settings']['publish_only'] = TRUE;`. A value set there wins
-over the form, and the form says which ones are. The form shows
+over the form, and the form names the ones it shows. The form shows
 `workspace_mode` only when the Workspaces module is installed.
 
 | Key | Default | What it does |
