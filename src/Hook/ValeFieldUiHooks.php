@@ -45,7 +45,7 @@ class ValeFieldUiHooks {
   public function fieldConfigEditFormAlter(array &$form, FormStateInterface $form_state): void {
     $form_object = $form_state->getFormObject();
     $field = $form_object instanceof EntityFormInterface ? $form_object->getEntity() : NULL;
-    if (!$field instanceof FieldConfigInterface || !in_array($field->getType(), FieldSettings::FIELD_TYPES, TRUE)) {
+    if (!$field instanceof FieldConfigInterface || FieldSettings::fieldType($field->getType()) === NULL) {
       return;
     }
     $form['third_party_settings']['vale'] = $this->settingsElement($field);

@@ -1,0 +1,5 @@
+services:
+  vale_extend_test.findings_subscriber:
+    class: Drupal\vale_extend_test\EventSubscriber\FindingsSubscriber
+    tags:
+      - { name: event_subscriber }

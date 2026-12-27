@@ -33,6 +33,9 @@ The styles reach the browser as a zip, so PHP needs its zip extension.
 Without it, text is checked on the server only, and the status report says
 so.
 
+The browser build cannot run a module's `ValueLintedEvent` subscriber. While
+any module subscribes, text is checked on the server only.
+
 Browsers load both files with `?v=` and the version on the URL, so a new
 version gets new URLs. Let your web server cache them for a long time, and
 serve `vale.wasm` as `application/wasm`, compressed: it is between 33 and 41 MB, depending on the

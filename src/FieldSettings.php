@@ -21,7 +21,9 @@ use Drupal\field\FieldConfigInterface;
 final readonly class FieldSettings {
 
   /**
-   * The field types that hold prose.
+   * The field types that hold prose, which Vale checks by itself.
+   *
+   * Other modules add more. supportedFieldTypes() lists them all.
    */
   public const array FIELD_TYPES = ['text', 'text_long', 'text_with_summary', 'string', 'string_long'];
 
@@ -76,11 +78,66 @@ final readonly class FieldSettings {
     if (!$field instanceof CoreFieldConfigInterface) {
       return new self();
     }
-    $configurable = in_array($field->getType(), self::FIELD_TYPES, TRUE) && $field instanceof FieldConfigInterface;
+    $configurable = self::fieldType($field->getType()) !== NULL && $field instanceof FieldConfigInterface;
     if (!$configurable && $field->getType() !== self::COMPONENT_TREE) {
       return new self();
     }
     return self::fromArray($field->getThirdPartySettings('vale'));
+  }
+
+  /**
+   * Gives every field type Vale can check, with where its text is.
+   *
+   * The types in FIELD_TYPES come first. A module adds a type by giving its
+   * field type definition a "vale" key in hook_field_info_alter(), with:
+   * - properties: the item properties that hold text. The first is the main
+   *   one.
+   * - format: the item property that holds the text format, or NULL for
+   *   plain text.
+   * A "vale" key on a type in FIELD_TYPES replaces what Vale gives it.
+   *
+   * @return array<string, array{properties: non-empty-list<string>, format: string|null}>
+   *   Where the text is, keyed by field type.
+   */
+  public static function supportedFieldTypes(): array {
+    $types = [];
+    foreach (self::FIELD_TYPES as $type) {
+      $types[$type] = [
+        'properties' => ['value'],
+        'format' => in_array($type, FieldLinter::PLAIN_TYPES, TRUE) ? NULL : 'format',
+      ];
+    }
+    // This is a static method, so it cannot be given the plugin manager. The
+    // manager caches the definitions, with any "vale" keys in them.
+    $definitions = \Drupal::hasService('plugin.manager.field.field_type')
+      ? \Drupal::service('plugin.manager.field.field_type')->getDefinitions()
+      : [];
+    foreach ($definitions as $type => $definition) {
+      $vale = is_array($definition) ? ($definition['vale'] ?? NULL) : NULL;
+      if (!is_array($vale)) {
+        continue;
+      }
+      $properties = array_values(array_filter(is_array($vale['properties'] ?? NULL) ? $vale['properties'] : [], static fn (mixed $property): bool => is_string($property) && $property !== ''));
+      $format = $vale['format'] ?? NULL;
+      if ($properties !== [] && (is_string($format) || $format === NULL)) {
+        $types[$type] = ['properties' => $properties, 'format' => $format];
+      }
+    }
+    return $types;
+  }
+
+  /**
+   * Gives where the text is in a field type Vale can check.
+   *
+   * @param string $type
+   *   The field type.
+   *
+   * @return array{properties: non-empty-list<string>, format: string|null}|null
+   *   What supportedFieldTypes() gives for it, or NULL when Vale does not
+   *   check it.
+   */
+  public static function fieldType(string $type): ?array {
+    return self::supportedFieldTypes()[$type] ?? NULL;
   }
 
   /**
