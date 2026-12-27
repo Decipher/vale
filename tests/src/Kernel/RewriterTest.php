@@ -182,6 +182,8 @@ class RewriterTest extends KernelTestBase {
     ] as $html => $expected) {
       $this->assertSame($expected, Rewriter::withoutTags($html));
     }
+    // Tags nested deeper than text ever is give nothing to use.
+    $this->assertSame('', Rewriter::withoutTags(str_repeat('<', 30) . 'b>' . str_repeat('p>', 30) . 'good'));
   }
 
   /**
@@ -209,15 +211,15 @@ class RewriterTest extends KernelTestBase {
     $answer = 'Go <a href="https://example.com/a">here</a> or <a href="https://other.test/">there</a>.';
     // With no hosts, the AI module's own list decides, and it is empty.
     $this->script([$answer, $answer, $answer]);
-    $rewrite = $this->rewriter()->rewrite('Very.', $alerts, 'html');
+    $rewrite = $this->rewriter()->rewrite('<p>Very.</p>', $alerts, 'html');
     $this->assertStringNotContainsString('example.com', $rewrite);
     $this->assertStringNotContainsString('other.test', $rewrite);
     // A host that is given is kept, and so is a host on the list.
-    $rewrite = $this->rewriter()->rewrite('Very.', $alerts, 'html', hosts: ['example.com']);
+    $rewrite = $this->rewriter()->rewrite('<p>Very.</p>', $alerts, 'html', hosts: ['example.com']);
     $this->assertStringContainsString('href="https://example.com/a"', $rewrite);
     $this->assertStringNotContainsString('other.test', $rewrite);
     $this->config('ai.settings')->set('allowed_hosts', ['other.test'])->save();
-    $rewrite = $this->rewriter()->rewrite('Very.', $alerts, 'html', hosts: ['example.com']);
+    $rewrite = $this->rewriter()->rewrite('<p>Very.</p>', $alerts, 'html', hosts: ['example.com']);
     $this->assertSame($answer, $rewrite);
 
     // The AI module can show the address of a link to another host as its
@@ -225,12 +227,12 @@ class RewriterTest extends KernelTestBase {
     // out.
     $this->config('ai.settings')->set('allowed_hosts', [])->set('allowed_hosts_rewrite_links', TRUE)->save();
     $this->script([$answer, $answer]);
-    $rewrite = $this->rewriter()->rewrite('Very.', $alerts, 'html', hosts: []);
+    $rewrite = $this->rewriter()->rewrite('<p>Very.</p>', $alerts, 'html', hosts: []);
     $this->assertStringNotContainsString('example.com', $rewrite);
     $this->assertStringNotContainsString('other.test', $rewrite);
     $this->assertStringContainsString('here', $rewrite);
     // With no hosts given, the AI module's settings decide.
-    $rewrite = $this->rewriter()->rewrite('Very.', $alerts, 'html');
+    $rewrite = $this->rewriter()->rewrite('<p>Very.</p>', $alerts, 'html');
     $this->assertStringContainsString('href="https://other.test/"', $rewrite);
   }
 

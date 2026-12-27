@@ -26,9 +26,9 @@ final class GuardedRequest {
   private array $inputs = [];
 
   /**
-   * The requests for a rewrite, and whether the Vale guardrail made each.
+   * The requests for a rewrite, and what rewrite() was told of each.
    *
-   * @var \WeakMap<\Drupal\ai\OperationType\InputInterface, bool>|null
+   * @var \WeakMap<\Drupal\ai\OperationType\InputInterface, array{own: bool, plain: bool}>|null
    */
   private ?\WeakMap $weakMap = NULL;
 
@@ -39,10 +39,12 @@ final class GuardedRequest {
    *   The request.
    * @param bool $own
    *   Whether the Vale guardrail makes the request.
+   * @param bool $plain
+   *   Whether the tags are taken out of the rewrite before it is used.
    */
-  public function rewrite(InputInterface $input, bool $own): void {
+  public function rewrite(InputInterface $input, bool $own, bool $plain = FALSE): void {
     $this->weakMap ??= new \WeakMap();
-    $this->weakMap[$input] = $own;
+    $this->weakMap[$input] = ['own' => $own, 'plain' => $plain];
   }
 
   /**
@@ -62,7 +64,17 @@ final class GuardedRequest {
    *   The request.
    */
   public function isOwnRewrite(InputInterface $input): bool {
-    return $this->weakMap[$input] ?? FALSE;
+    return $this->weakMap[$input]['own'] ?? FALSE;
+  }
+
+  /**
+   * Says whether the tags are taken out of the rewrite a request asks for.
+   *
+   * @param \Drupal\ai\OperationType\InputInterface $input
+   *   The request.
+   */
+  public function isPlainRewrite(InputInterface $input): bool {
+    return $this->weakMap[$input]['plain'] ?? FALSE;
   }
 
   /**

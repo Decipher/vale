@@ -246,6 +246,10 @@ class SuggestControllerTest extends KernelTestBase implements LoggerInterface {
       // A rewrite with no alerts passes.
       [, $response] = $this->suggest($this->body('It is very, very good.'), ['It is good.']);
       $this->assertSame('It is good.', $response['suggestion'], $action);
+      // Vale skips what is in a code tag. The author gets this rewrite with
+      // no tags, so that is what is checked.
+      [, $response] = $this->suggest($this->body('It is very, very good.'), ['<code>It is very good.</code>', '<code>It is very good.</code>']);
+      $this->assertNull($response['suggestion'], $action);
       // A rewrite is asked for as prose, so one that is JSON is read whole.
       [, $response] = $this->suggest($this->body('It is very, very good.'), ['["very"]']);
       $this->assertNull($response['suggestion'], $action);
