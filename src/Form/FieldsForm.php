@@ -125,7 +125,7 @@ final class FieldsForm extends FormBase {
     // only those are saved.
     $form['shown'] = [
       '#type' => 'hidden',
-      '#default_value' => implode(' ', array_merge(...array_values(array_map('array_keys', $groups)))),
+      '#default_value' => implode(' ', array_merge(...array_values(array_map(array_keys(...), $groups)))),
     ];
     $form['actions'] = ['#type' => 'actions'];
     $form['actions']['submit'] = [
