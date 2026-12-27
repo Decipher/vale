@@ -39,6 +39,23 @@ class FieldLinter {
   protected array $failed = [];
 
   /**
+   * The values asked for while prefetch() collects them, or NULL.
+   *
+   * @var array<string, array{text: string, extension: string, name: string, langcode: string|null}>|null
+   */
+  protected ?array $wanted = NULL;
+
+  /**
+   * Results that prefetch() linted ahead, keyed by their input.
+   *
+   * Each is used once. After that the runner's cache has it, or $failed
+   * does.
+   *
+   * @var array<string, \Drupal\vale\LintResult>
+   */
+  protected array $prefetched = [];
+
+  /**
    * Constructs a FieldLinter.
    *
    * @param \Drupal\vale\ValeRunnerInterface $runner
@@ -62,6 +79,30 @@ class FieldLinter {
    */
   public function isEnabled(FieldDefinitionInterface $field): bool {
     return FieldSettings::forField($field)->enabled;
+  }
+
+  /**
+   * Lints ahead the values that some work will lint, in few Vale runs.
+   *
+   * The work is run once to find out which values it lints. Each lint call
+   * then gives a result that is not checked, and nothing is linted. So the
+   * work must have no effect but its lint calls, or be safe to run twice.
+   * The values are then linted together, and the next lint call for each
+   * value gets its result without running Vale again.
+   *
+   * @param callable(): mixed $collect
+   *   The work, which calls lintText(), lint() or lintValues().
+   */
+  public function prefetch(callable $collect): void {
+    $this->wanted = [];
+    try {
+      $collect();
+      $wanted = $this->wanted;
+    }
+    finally {
+      $this->wanted = NULL;
+    }
+    $this->prefetched = $this->runner->lintMany($wanted);
   }
 
   /**
@@ -110,7 +151,16 @@ class FieldLinter {
     $extension = $plain || in_array($field->getType(), self::PLAIN_TYPES, TRUE) ? 'txt' : $this->runner->extensionForFormat($format);
     $name = $settings->name($field);
     $key = hash('sha256', $name . "\0" . $extension . "\0" . $langcode . "\0" . $text);
-    $result = $this->failed[$key] ?? $this->runner->lint($text, $extension, $name, $store, $langcode);
+    if ($this->wanted !== NULL) {
+      // prefetch() is collecting values. A result that is not kept, or a run
+      // that failed in this request, is left to the lint call that follows.
+      if ($store && !isset($this->failed[$key])) {
+        $this->wanted[$key] = ['text' => $text, 'extension' => $extension, 'name' => $name, 'langcode' => $langcode];
+      }
+      return LintResult::unavailable('');
+    }
+    $result = $this->prefetched[$key] ?? $this->failed[$key] ?? $this->runner->lint($text, $extension, $name, $store, $langcode);
+    unset($this->prefetched[$key]);
     if ($result->status === LintResult::FAILED) {
       $this->failed[$key] = $result;
       if (count($this->failed) > self::REMEMBERED) {

@@ -362,6 +362,21 @@ unchecked deploy does not pass. To refuse the save as well, set
 turns it on, as [Canvas pages](docs/canvas.md) describes. Node fields that
 Canvas renders through a content template are checked as fields.
 
+**Q: How fast is a scan of a large site?**
+
+**A:** Starting Vale takes longer than checking a value, so a scan gathers
+the values of up to 50 entities and sends them to Vale as files in a private
+temporary directory. A run holds up to 50 values or 1 MB of text, in one
+language. Publishing an entity checks it and its paragraphs the same way.
+Each run keeps the time limit in the settings, and a run that
+fails is tried again one value at a time, so each value fails as it would
+alone. A value that a `.vale.ini` section names by its whole name, such as
+`[node.page.body.html]`, is sent by itself, as Vale matches that section
+only against the bare name. A section that starts with `*`, such as
+`[*node.page.body.html]`, matches the files too, so its values join a run.
+With `IgnoredPaths` set, or a section with a condition, every value is sent
+by itself.
+
 **Q: How much does the result cache hold?**
 
 **A:** Results are kept in the `vale` cache bin for a week. On the database

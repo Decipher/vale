@@ -188,6 +188,30 @@ class ContentWalkerTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a chunk of entities goes to Vale in one run.
+   */
+  public function testOneRunPerChunk(): void {
+    for ($i = 0; $i < 3; $i++) {
+      $this->savePage([
+        'title' => "Page $i",
+        'field_text' => "Page $i is very good.",
+        'field_content' => [Paragraph::create(['type' => 'docs_text', 'field_text' => "We delve $i."])],
+      ]);
+    }
+    $runs = count($this->valeRuns());
+    $findings = $this->container->get('vale.content_walker')->bundle('node', 'page');
+    $this->assertSame([
+      'node.field_text:Demo.Very',
+      'node Page 0 > paragraph.field_text:Demo.Delve',
+      'node.field_text:Demo.Very',
+      'node Page 1 > paragraph.field_text:Demo.Delve',
+      'node.field_text:Demo.Very',
+      'node Page 2 > paragraph.field_text:Demo.Delve',
+    ], $this->summarise($findings));
+    $this->assertCount($runs + 1, $this->valeRuns());
+  }
+
+  /**
    * Tests that a value Vale could not check is a finding of its own.
    */
   public function testUnchecked(): void {
