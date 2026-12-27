@@ -485,7 +485,7 @@ class ValeCommandsTest extends KernelTestBase {
     $this->assertStringContainsString("\$settings['vale_binary'] = '" . $this->valeDirectory . "/bin/vale';", $tester->getDisplay());
     $this->assertFileExists($this->valeDirectory . '/wasm/vale.wasm');
     $this->assertFileExists($this->valeDirectory . '/wasm/wasm_exec.js');
-    $this->assertStringContainsString("\$settings['vale_wasm'] = '" . $this->valeDirectory . "/wasm';", $tester->getDisplay());
+    $this->assertStringContainsString('Browsers cannot load it from there', $tester->getDisplay());
 
     // A quote in the path is escaped, so the line can be pasted into PHP.
     $tester = $this->runInstall(['--dir' => $this->valeDirectory . "/vale's-bin", '--no-wasm' => TRUE] + $options, new Response(200, [], $archive));
@@ -615,12 +615,15 @@ class ValeCommandsTest extends KernelTestBase {
     )->getDisplay();
     mkdir($this->valeDirectory . '/release-1');
     symlink('release-1', $this->valeDirectory . '/current');
+    mkdir($this->valeDirectory . '/releases/r1', 0777, TRUE);
+    symlink('releases/r1', $this->valeDirectory . '/deep');
     $from = (string) getcwd();
     chdir($this->valeDirectory);
     try {
       // The site is not run from there, so the setting has the whole path. A
-      // link in it is kept, as each release can move it.
-      foreach (['tools' => 'tools', './tools' => 'tools', 'current' => 'current'] as $directory => $path) {
+      // link in it is kept, as each release can move it. Going up from a link
+      // leads to where the link points, so that is kept too.
+      foreach (['tools' => 'tools', './tools' => 'tools', 'current' => 'current', 'deep/../bin' => 'deep/../bin'] as $directory => $path) {
         $this->assertStringContainsString("\$settings['vale_binary'] = '" . $this->valeDirectory . "/$path/vale';", $install($directory));
       }
     }
@@ -656,14 +659,25 @@ class ValeCommandsTest extends KernelTestBase {
     $display = $install([]);
     $this->assertStringContainsString($wrong . ' Remove it, or change it to:', $display);
     $this->assertStringContainsString("\$settings['vale_wasm'] = \$app_root . '/libraries/vale';", $display);
-    $display = $install(['--wasm-dir' => $this->valeDirectory . '/new']);
+    $display = $install(['--wasm-dir' => 'libraries/other']);
     $this->assertStringContainsString($wrong . ' Change it to:', $display);
 
+    // Browsers cannot load a build outside the web root, so no setting is
+    // suggested for one.
+    foreach ([$this->valeDirectory . '/old', NULL] as $setting) {
+      $this->setSetting('vale_wasm', $setting);
+      foreach ([$this->valeDirectory . '/new', '../shared/vale'] as $directory) {
+        $display = $install(['--wasm-dir' => $directory]);
+        $this->assertStringContainsString('Browsers cannot load it from there', $display);
+        $this->assertStringNotContainsString('vale_wasm', $display);
+      }
+    }
+
     // One that names the directory is not, by any path.
-    mkdir($this->valeDirectory . '/other');
-    foreach (['/new', '/other/../new'] as $path) {
-      $this->setSetting('vale_wasm', $this->valeDirectory . $path);
-      $this->assertStringNotContainsString('vale_wasm', $install(['--wasm-dir' => $this->valeDirectory . '/new']));
+    mkdir($site . '/web/libraries/empty');
+    foreach (['other', 'empty/../other'] as $path) {
+      $this->setSetting('vale_wasm', $site . '/web/libraries/' . $path);
+      $this->assertStringNotContainsString('vale_wasm', $install(['--wasm-dir' => 'libraries/other']));
     }
     $this->setSetting('vale_wasm', 'libraries/vale');
     $this->assertStringNotContainsString('vale_wasm', $install([]));

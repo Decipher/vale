@@ -12,7 +12,7 @@ binary's version. That is Vale compiled to WebAssembly: `vale.wasm` and the
 `wasm_exec.js` that loads it. They go in `libraries/vale` under your web
 root, where the site finds them with no setting. They are checked against
 the release's checksums file. `--wasm-dir` puts them somewhere
-else, `--wasm-sha256` checks them against a hash you trust, and
+else under it, `--wasm-sha256` checks them against a hash you trust, and
 `--no-wasm` installs the binary only. Older Vale versions have no browser
 build, so only the binary is installed. Deploy `libraries/vale` with your
 site, as you do the binary.
