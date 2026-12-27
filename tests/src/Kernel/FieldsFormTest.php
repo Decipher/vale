@@ -268,6 +268,18 @@ class FieldsFormTest extends KernelTestBase {
   }
 
   /**
+   * Tests a field the user can no longer edit when the page is saved.
+   */
+  public function testAccessLostSincePageOpened(): void {
+    $page = $this->form();
+    $this->setUpCurrentUser([], ['administer vale']);
+    // The page turns one field off and the other on.
+    $this->submit(['node' => ['node.page.field_text']], $page);
+    $this->assertSame(self::ARTICLE, $this->settings('node.article.field_text'));
+    $this->assertSame([], $this->settings('node.page.field_text'));
+  }
+
+  /**
    * Tests that the page needs the Administer Vale permission.
    */
   public function testAccess(): void {
