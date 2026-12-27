@@ -58,21 +58,6 @@ final class SettingsForm extends ConfigFormBase {
    * {@inheritdoc}
    */
   public function buildForm(array $form, FormStateInterface $form_state): array {
-    // A value set in settings.php wins over the one saved here.
-    $settings = $this->configFactory->get('vale.settings');
-    $overridden = array_filter(array_keys($settings->getRawData()), $settings->hasOverrides(...));
-    if ($overridden !== []) {
-      $form['overridden'] = [
-        '#theme' => 'status_messages',
-        '#message_list' => [
-          'warning' => [
-            $this->t('These settings are set in settings.php, which wins over this form: %keys.', ['%keys' => implode(', ', $overridden)]),
-          ],
-        ],
-        '#status_headings' => ['warning' => $this->t('Warning message')],
-      ];
-    }
-
     $form['saving'] = [
       '#type' => 'details',
       '#title' => $this->t('Saving content'),
